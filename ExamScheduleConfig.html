@@ -67,6 +67,27 @@
     padding: 14px 16px;
     margin-bottom: 16px;
   }
+  .tce-visibility-box {
+    background: #f8fafc;
+    border: 2px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+    transition: all 0.2s ease;
+  }
+  .tce-visibility-box.is-open {
+    background: #f0fdf4;
+    border-color: #86efac;
+  }
+  .tce-visibility-box.is-closed {
+    background: #fef2f2;
+    border-color: #fca5a5;
+  }
+  .tce-big-switch .form-check-input {
+    width: 3.2em;
+    height: 1.65em;
+    cursor: pointer;
+  }
 </style>
 
 <!-- เก็บหน้าต่างตั้งค่าไว้ใน <template> เพื่อไม่ให้แสดงในหน้านักเรียน 100% -->
@@ -89,6 +110,29 @@
 
     <div id="tcePanelBody" class="card-body">
       <div id="tceAlertBox" class="alert hidden mb-3" role="alert"></div>
+
+      <!-- กล่องเปิด/ปิด การแสดงปุ่ม "📅 นัดสอบเค้าโครง (นอกเวลา)" บนหน้าแรก -->
+      <div id="tcePublicBtnBox" class="tce-visibility-box is-open">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+          <div>
+            <div class="fw-bold text-dark d-flex align-items-center flex-wrap gap-2">
+              <span>🔘 การแสดงปุ่ม "📅 นัดสอบเค้าโครง (นอกเวลา)" บนหน้าแรก</span>
+              <span id="tcePublicBtnBadge" class="badge bg-success">🟢 เปิดแสดงปุ่มให้นักเรียน</span>
+            </div>
+            <div class="small text-muted mt-1">
+              ปิดสวิตช์นี้หากยังไม่ถึงช่วงเปิดให้นักเรียนจองสอบเอง หรือปิดเมื่อครบกำหนดนัดสอบแล้ว (ครูยังจัดลงกลุ่มเองในแท็บที่ 3 ได้ตลอดเวลา)
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-3">
+            <div class="form-check form-switch tce-big-switch m-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="tceEnablePublicBtnSwitch" checked onchange="tceOnTogglePublicButton(this.checked)">
+            </div>
+            <button type="button" id="tcePublicBtnAction" class="btn btn-outline-danger btn-sm fw-bold px-3" onclick="tceClickTogglePublicButton()">
+              🔴 ปิดซ่อนปุ่มหน้าแรก
+            </button>
+          </div>
+        </div>
+      </div>
 
       <!-- กล่องตั้งค่าลิงก์ห้องสอบ Google Meet ประจำของครูผู้สอน -->
       <div class="tce-meet-box">
@@ -334,7 +378,8 @@
     config: {
       teachingSchedule: { '1': {}, '2': {}, '3': {}, '4': {}, '5': {} },
       holidays: [],
-      onlineMeetUrl: ''
+      onlineMeetUrl: '',
+      enablePublicButton: true
     },
     bookings: [],
     groups: []
@@ -436,11 +481,16 @@
     tceState.config = {
       teachingSchedule: sched,
       holidays: Array.isArray(cfg.holidays) ? cfg.holidays : [],
-      onlineMeetUrl: String(cfg.onlineMeetUrl || '').trim()
+      onlineMeetUrl: String(cfg.onlineMeetUrl || '').trim(),
+      enablePublicButton: (cfg.enablePublicButton === undefined) ? true : Boolean(cfg.enablePublicButton)
     };
     var meetInp = document.getElementById('tceOnlineMeetUrlInput');
     if (meetInp) meetInp.value = tceState.config.onlineMeetUrl;
     tceUpdateMeetStatusBadge_();
+    tceRenderPublicBtnControl_();
+    if (typeof applyExamButtonVisibility === 'function') {
+      applyExamButtonVisibility(tceState.config.enablePublicButton);
+    }
     tceState.bookings = Array.isArray(res.bookings) ? res.bookings : [];
     tceState.groups = Array.isArray(res.groups) ? res.groups : [];
     tceState.timeSlots = (res.timeSlots && res.timeSlots.length) ? res.timeSlots : TCE_DEFAULT_SLOTS;
@@ -502,6 +552,42 @@
       });
     });
     tceRenderTimetable_();
+  }
+
+  function tceRenderPublicBtnControl_() {
+    var enabled = tceState.config.enablePublicButton !== false;
+    var box = document.getElementById('tcePublicBtnBox');
+    var badge = document.getElementById('tcePublicBtnBadge');
+    var sw = document.getElementById('tceEnablePublicBtnSwitch');
+    var actBtn = document.getElementById('tcePublicBtnAction');
+
+    if (box) {
+      box.classList.toggle('is-open', enabled);
+      box.classList.toggle('is-closed', !enabled);
+    }
+    if (sw) sw.checked = enabled;
+    if (badge) {
+      badge.className = enabled ? 'badge bg-success' : 'badge bg-danger';
+      badge.innerText = enabled ? '🟢 เปิดแสดงปุ่มให้นักเรียน' : '🔴 ปิดซ่อนปุ่มหน้าแรกอยู่';
+    }
+    if (actBtn) {
+      actBtn.className = enabled ? 'btn btn-outline-danger btn-sm fw-bold px-3' : 'btn btn-success btn-sm fw-bold px-3';
+      actBtn.innerText = enabled ? '🔴 ปิดซ่อนปุ่มหน้าแรก' : '🟢 เปิดแสดงปุ่มหน้าแรก';
+    }
+  }
+
+  function tceClickTogglePublicButton() {
+    var nextVal = !(tceState.config.enablePublicButton !== false);
+    tceOnTogglePublicButton(nextVal);
+  }
+
+  function tceOnTogglePublicButton(isChecked) {
+    tceState.config.enablePublicButton = Boolean(isChecked);
+    tceRenderPublicBtnControl_();
+    if (typeof applyExamButtonVisibility === 'function') {
+      applyExamButtonVisibility(tceState.config.enablePublicButton);
+    }
+    tceSaveConfigToServer('visibility');
   }
 
   function tceNormalizeMeetUrl_(rawUrl) {
@@ -843,7 +929,12 @@
             ? '<div class="mt-1"><a href="' + tceEscape_(tceState.config.onlineMeetUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm py-0 px-2 fw-bold" style="font-size:0.75rem;">🎥 เข้าห้อง Meet</a></div>'
             : '') +
         '</td>' +
-        '<td class="small">' + tceEscape_(b.note || '-') + '</td>' +
+        '<td class="small">' +
+          (b.videoUrl
+            ? '<div class="mb-1"><a href="' + tceEscape_(b.videoUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-danger btn-sm py-0 px-2 fw-bold" style="font-size:0.75rem;">🎬 เปิดดูคลิปวิดีโอ</a></div>'
+            : (b.examMode === 'video' ? '<div class="mb-1"><span class="badge bg-warning-subtle text-dark border">⏳ รอส่งลิงก์คลิป</span></div>' : '')) +
+          '<div>' + tceEscape_(b.plainNote !== undefined ? (b.plainNote || (b.videoUrl ? '' : '-')) : (b.note || '-')) + '</div>' +
+        '</td>' +
         '<td class="text-center">' + whoBadge + '</td>' +
         '<td class="text-center">' +
           '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="tceDeleteBooking(\'' + tceEscape_(b.groupId) + '\')">🗑️ ลบ</button>' +
