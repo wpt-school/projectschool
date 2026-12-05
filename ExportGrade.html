@@ -62,26 +62,26 @@
 </style>
 
 <div class="card pp5-card mb-4 shadow-sm" id="pp5ExportSection">
-  <!-- ส่วนหัวของการ์ดส่งคะแนน ปพ.5 พร้อมปุ่มบันทึกการตั้งค่าด่วนด้านบน -->
-  <div class="card-header pp5-header d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
-    <div style="cursor: pointer;" onclick="togglePp5PanelBody()">
-      <h6 class="fw-bold m-0">📊 ส่งคะแนนโครงงานอาชีพไปยังไฟล์ ปพ.5 (คลิกเพื่อพับเก็บ/ขยาย)</h6>
+  <!-- ส่วนหัวของการ์ดส่งคะแนน ปพ.5 พร้อมปุ่มย่อ/ขยาย (เริ่มต้นย่อไว้ก่อน) -->
+  <div class="card-header pp5-header d-flex justify-content-between align-items-center flex-wrap gap-2 py-3" style="cursor: pointer;" onclick="togglePp5PanelBody()">
+    <div>
+      <h6 class="fw-bold m-0">📊 ส่งคะแนนโครงงานอาชีพไปยังไฟล์ ปพ.5</h6>
       <div class="small text-light mt-1">
         ตรวจสอบคะแนนจากชีท <b>GroupScores (คอลัมน์ C - I)</b> ➔ สมาชิกกลุ่มในชีท <b>Groups (คอลัมน์ E - I)</b> ➔ บันทึกลง ปพ.5
       </div>
     </div>
     <div class="d-flex align-items-center gap-2 flex-wrap">
-      <button type="button" class="btn btn-warning btn-sm fw-bold text-dark shadow-sm" onclick="savePp5ConfigOnly()">
+      <button type="button" class="btn btn-warning btn-sm fw-bold text-dark shadow-sm" onclick="event.stopPropagation(); savePp5ConfigOnly();">
         💾 บันทึกการตั้งค่าคอลัมน์
       </button>
-      <button type="button" class="btn btn-light btn-sm fw-bold text-dark" onclick="togglePp5PanelBody()">
-        🔼 พับเก็บ / ขยาย
+      <button type="button" id="btnTogglePp5Panel" class="btn btn-light btn-sm fw-bold text-dark" onclick="event.stopPropagation(); togglePp5PanelBody();">
+        ▼ ขยาย
       </button>
     </div>
   </div>
 
-  <!-- เปิดแสดงเนื้อหาและปุ่มทั้งหมดทันทีโดยไม่ซ่อนไว้ (ไม่มีคลาส hidden) -->
-  <div id="pp5PanelBody" class="card-body">
+  <!-- เริ่มต้นย่อไว้ก่อนจนกว่าครูจะคลิกขยาย -->
+  <div id="pp5PanelBody" class="card-body hidden">
     <!-- ส่วนที่ 1: ลิงก์ Google Sheet ปลายทาง, ชื่อชีท และคอลัมน์เลขประจำตัวนักเรียน -->
     <div class="row g-3 mb-3">
       <div class="col-12 col-md-6">
