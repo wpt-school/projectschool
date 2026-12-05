@@ -188,6 +188,7 @@
 
       var adminBanner = document.getElementById('adminModeBanner');
       if (adminBanner) adminBanner.classList.toggle('hidden', !isAdminMode);
+      applyExamButtonVisibility(window.__examPublicBtnEnabled);
 
       document.getElementById('stName').innerText = student.fullName || '-';
       document.getElementById('stId').innerText = student.studentId || '-';
@@ -421,6 +422,49 @@
       hideAlert();
       showSpecificSection('loginSection');
     }
+
+    var EXAM_BTN_CACHE_KEY = 'ng30202_exam_btn_enabled';
+    window.__examPublicBtnEnabled = true;
+
+    function applyExamButtonVisibility(isEnabled) {
+      var enabled = (isEnabled !== false);
+      window.__examPublicBtnEnabled = enabled;
+      try {
+        localStorage.setItem(EXAM_BTN_CACHE_KEY, enabled ? '1' : '0');
+      } catch (e) {}
+
+      var frontBtn = document.getElementById('examScheduleEntryBtn');
+      if (frontBtn) frontBtn.classList.toggle('hidden', !enabled);
+
+      var dashBtn = document.getElementById('dashExamScheduleBtn');
+      if (dashBtn) {
+        var allowDash = enabled || Boolean(isAdminMode);
+        dashBtn.classList.toggle('hidden', !allowDash);
+      }
+    }
+
+    function syncExamButtonVisibilityFromServer() {
+      try {
+        var cached = localStorage.getItem(EXAM_BTN_CACHE_KEY);
+        if (cached === '0') applyExamButtonVisibility(false);
+        else if (cached === '1') applyExamButtonVisibility(true);
+      } catch (e) {}
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function(res) {
+            if (res && res.success) {
+              applyExamButtonVisibility(res.enablePublicButton !== false);
+            }
+          })
+          .withFailureHandler(function() {})
+          .getExamButtonVisibility();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', function() {
+      syncExamButtonVisibilityFromServer();
+    });
 
     function openExamScheduleSection() {
       hideAlert();
