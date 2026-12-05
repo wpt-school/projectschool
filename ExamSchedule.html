@@ -138,52 +138,202 @@
     box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.18);
   }
 
-  /* การ์ดเลือกช่วงเวลา (คาบสอบ) */
+  /* การ์ดเลือกช่วงเวลา (คาบสอบ) — ล็อกขนาดเท่ากันทุกช่อง จัดวาง 3 โซนเรียบร้อย */
   .es-slot-card {
-    border: 2px solid #cbd5e1;
-    border-radius: 12px;
-    padding: 12px 14px;
-    background: #ffffff;
-    transition: all 0.16s ease;
-    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
     width: 100%;
+    height: 164px;
+    min-height: 164px;
+    max-height: 164px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 2px solid #cbd5e1;
+    border-left: 5px solid #198754;
+    background: #ffffff;
     text-align: left;
-    height: 100%;
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
   }
   .es-slot-card:hover:not(:disabled) {
     border-color: #198754;
     background: #f0fdf4;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(25, 135, 84, 0.14);
   }
   .es-slot-card.active {
-    border-color: #198754 !important;
+    border-color: #15803d !important;
+    border-left-color: #15803d !important;
     background: #dcfce7 !important;
-    box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.22);
+    box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.25);
+  }
+  .es-slot-card.slot-lunch:not(.slot-blocked):not(.slot-full) {
+    border-left-color: #f59e0b;
+    background: #fffdf5;
   }
   .es-slot-card.slot-blocked {
     background: #f8fafc;
     border-color: #e2e8f0;
+    border-left-color: #94a3b8;
     color: #64748b;
     cursor: not-allowed;
-    opacity: 0.85;
+    box-shadow: none;
   }
   .es-slot-card.slot-full {
-    background: #fef2f2;
+    background: #fff5f5;
     border-color: #fecaca;
+    border-left-color: #dc3545;
     color: #991b1b;
     cursor: not-allowed;
+    box-shadow: none;
   }
-  .es-slot-card.slot-lunch {
-    border-left: 5px solid #f59e0b;
+  .es-slot-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    flex-shrink: 0;
   }
-  .es-booked-chip {
+  .es-slot-title {
+    font-weight: 700;
+    font-size: 1.02rem;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .es-slot-card.slot-blocked .es-slot-title {
+    color: #475569;
+  }
+  .es-slot-pill {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    line-height: 1.3;
+  }
+  .es-pill-open { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .es-pill-selected { background: #15803d; color: #ffffff; border: 1px solid #15803d; }
+  .es-pill-full { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  .es-pill-blocked { background: #e2e8f0; color: #475569; border: 1px solid #cbd5e1; }
+
+  .es-slot-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 4px;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed #e2e8f0;
+    flex-shrink: 0;
+  }
+  .es-slot-time {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #475569;
+    white-space: nowrap;
+  }
+  .es-seat-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .es-seat-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
     display: inline-block;
+    border: 1.5px solid #94a3b8;
+    background: #ffffff;
+  }
+  .es-seat-dot.filled {
+    background: #0d6efd;
+    border-color: #0d6efd;
+  }
+  .es-seat-dot.filled-full {
+    background: #dc3545;
+    border-color: #dc3545;
+  }
+  .es-slot-footer {
+    height: 66px;
+    min-height: 66px;
+    max-height: 66px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    overflow: hidden;
+    padding-top: 4px;
+  }
+  .es-slot-empty-hint {
+    font-size: 0.8rem;
+    color: #15803d;
+    font-weight: 600;
+    text-align: center;
+    background: #f0fdf4;
+    border: 1px dashed #86efac;
+    border-radius: 8px;
+    padding: 8px 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .es-slot-blocked-hint {
+    font-size: 0.78rem;
+    color: #64748b;
+    text-align: center;
     background: #f1f5f9;
-    border: 1px solid #cbd5e1;
-    color: #334155;
+    border-radius: 8px;
+    padding: 8px 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .es-booked-line {
+    display: flex;
+    align-items: center;
+    gap: 5px;
     font-size: 0.76rem;
-    padding: 2px 7px;
+    line-height: 1.25;
+    color: #1e293b;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
     border-radius: 6px;
-    margin: 2px 3px 0 0;
+    padding: 2px 7px;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .es-booked-line-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .es-video-later-card {
+    background: #fffbeb;
+    border: 2px solid #f59e0b;
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 18px;
+  }
+  .es-video-guide-box {
+    background: #ffffff;
+    border: 1px solid #fde68a;
+    border-left: 4px solid #f59e0b;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 0.86rem;
+    color: #334155;
   }
   @media (max-width: 576px) {
     .es-cal-day { min-height: 62px; padding: 4px; }
@@ -214,6 +364,56 @@
 
   <!-- แสดงนัดหมายปัจจุบันของกลุ่ม (กรณีล็อกอินอยู่แล้ว) -->
   <div id="esMyCurrentBookingBanner" class="alert alert-info hidden mb-3 shadow-sm"></div>
+
+  <!-- ช่องทางด่วนสำหรับส่ง/แก้ไขลิงก์คลิปวิดีโอภายหลัง (YouTube / Facebook) สำหรับกลุ่มที่จองสอบคลิปไว้แล้ว -->
+  <div id="esLateVideoSubmitCard" class="es-video-later-card shadow-sm">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2" style="cursor:pointer;" onclick="esToggleLateVideoPanel()">
+      <div>
+        <div class="fw-bold text-dark">🎬 ส่ง / แก้ไขลิงก์คลิปวิดีโอนำเสนอภายหลัง (สำหรับกลุ่มที่นัดสอบคลิปไว้แล้ว)</div>
+        <div class="small text-muted">หากจองวัน-เวลาสอบผ่านคลิปวิดีโอไว้ก่อนหน้านี้ สามารถคลิกที่นี่เพื่อส่งหรืออัปเดตลิงก์ YouTube / Facebook ได้ทันทีโดยไม่เปลี่ยนคิวเดิม</div>
+      </div>
+      <button type="button" id="esLateVideoToggleBtn" class="btn btn-warning btn-sm fw-bold text-dark px-3">
+        ▼ เปิดช่องส่งลิงก์คลิป
+      </button>
+    </div>
+
+    <div id="esLateVideoPanelBody" class="mt-3 pt-3 border-top border-warning-subtle hidden">
+      <div class="es-video-guide-box mb-3">
+        <div class="fw-bold text-dark mb-1">📌 ข้อกำหนดคลิปวิดีโอนำเสนอเค้าโครงโครงงานอาชีพ:</div>
+        <ul class="mb-0 ps-3">
+          <li>อัปโหลดผ่าน <strong>YouTube</strong> (ตั้งค่าเป็น <em>สาธารณะ</em> หรือ <em>ไม่เป็นสาธารณะ / Unlisted</em>) หรือ <strong>Facebook</strong> (ตั้งค่าโพสต์เป็น <em>สาธารณะ</em> เพื่อให้ครูเปิดดูได้)</li>
+          <li><strong>ความละเอียดของวิดีโอไม่น้อยกว่า 720p (HD)</strong> ภาพและเสียงชัดเจน เห็นหน้าสมาชิกและสื่อนำเสนอครบถ้วน</li>
+        </ul>
+      </div>
+
+      <!-- กรณีล็อกอินแล้วและกลุ่มจองแบบคลิปวิดีโอ -->
+      <div id="esLateVideoLoggedInInfo" class="alert alert-light border small mb-3 hidden"></div>
+
+      <!-- กรณีเข้าจากหน้าแรก (ยังไม่ได้ล็อกอิน) -->
+      <div id="esLateVideoGuestFields" class="row g-2 mb-3 hidden">
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-bold small mb-1">1) เลือกกลุ่มที่จอง "การสอบผ่านคลิปวิดีโอ" ไว้แล้ว</label>
+          <select id="esLateVideoGroupSelect" class="form-select" onchange="esOnLateVideoGroupChange()"></select>
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-bold small mb-1">2) รหัสผ่านประจำกลุ่ม (เพื่อยืนยันตัวตน)</label>
+          <input type="password" id="esLateVideoGroupPass" class="form-control" placeholder="กรอกรหัสผ่านประจำกลุ่ม">
+        </div>
+      </div>
+
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-8">
+          <label class="form-label fw-bold small mb-1">🔗 ลิงก์คลิปวิดีโอนำเสนอ (YouTube / Facebook)</label>
+          <input type="url" id="esLateVideoUrlInput" class="form-control" placeholder="https://youtu.be/... หรือ https://www.facebook.com/...">
+        </div>
+        <div class="col-12 col-md-4">
+          <button type="button" id="esLateVideoSubmitBtn" class="btn btn-success btn-touch w-100 fw-bold shadow-sm" onclick="esSubmitLateVideoLink()">
+            💾 บันทึกลิงก์คลิปวิดีโอ
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ขั้นตอนที่ 1: ปฏิทินเลือกวันที่ต้องการสอบ -->
   <div class="es-step-card">
@@ -272,7 +472,7 @@
       <div class="col-12 col-md-4">
         <button type="button" id="esModeBtn_video" class="es-mode-card" onclick="esSelectExamMode('video')">
           <div class="fw-bold fs-6 text-dark mb-1">3) 🎬 การสอบผ่านคลิปวิดีโอ</div>
-          <div class="small text-muted">อัดคลิปวิดีโอนำเสนอส่งลิงก์ให้ครูตรวจประเมินและซักถามตามรอบที่จอง</div>
+          <div class="small text-muted">อัดคลิปวิดีโอนำเสนอส่งลิงก์ (YouTube / Facebook) ให้ครูตรวจประเมิน</div>
         </button>
       </div>
     </div>
@@ -282,8 +482,16 @@
 
     <!-- ช่องเสริมสำหรับแนบลิงก์คลิปเมื่อเลือกรูปแบบที่ 3 -->
     <div id="esVideoLinkBox" class="mt-3 p-3 bg-light rounded border hidden">
-      <label class="form-label fw-bold text-primary mb-1">🔗 ลิงก์คลิปวิดีโอนำเสนอ (YouTube / Google Drive) — ใส่ตอนนี้หรือส่งภายหลังได้</label>
-      <input type="url" id="esVideoUrlInput" class="form-control" placeholder="https://youtu.be/... หรือ https://drive.google.com/...">
+      <label class="form-label fw-bold text-primary mb-1">🔗 ลิงก์คลิปวิดีโอนำเสนอ (YouTube / Facebook) — ใส่ตอนนี้หรือส่งภายหลังได้</label>
+      <input type="url" id="esVideoUrlInput" class="form-control mb-2" placeholder="https://youtu.be/... หรือ https://www.facebook.com/...">
+      <div class="es-video-guide-box">
+        <div class="fw-bold text-dark mb-1">📌 คำแนะนำการอัดและส่งคลิปวิดีโอนำเสนอ:</div>
+        <ul class="mb-0 ps-3">
+          <li>รองรับลิงก์จาก <strong>YouTube</strong> (ตั้งค่าเป็น <em>สาธารณะ</em> หรือ <em>ไม่เป็นสาธารณะ / Unlisted</em>) และ <strong>Facebook</strong> (ตั้งค่าโพสต์เป็น <em>สาธารณะ</em>)</li>
+          <li><strong>ความละเอียดของวิดีโอไม่น้อยกว่า 720p (HD)</strong> ภาพและเสียงชัดเจน เห็นหน้าสมาชิกและสื่อนำเสนอครบถ้วน</li>
+          <li>หากยังอัดคลิปไม่เสร็จ สามารถเว้นว่างไว้เพื่อจองรอบสอบก่อน แล้วกลับมาส่งลิงก์ภายหลังได้ที่กล่อง <strong>"🎬 ส่ง / แก้ไขลิงก์คลิปวิดีโอนำเสนอภายหลัง"</strong> ด้านบนของหน้านี้</li>
+        </ul>
+      </div>
     </div>
   </div>
 
@@ -610,6 +818,7 @@
     esState.maxPerSlot = res.maxPerSlot || 3;
 
     esRenderMyLoggedInBookingBanner_();
+    esRenderLateVideoPanel_();
     esRenderCalendar_();
     esPopulateRoomDropdown_();
 
@@ -685,21 +894,187 @@
       return;
     }
 
+    var videoStatusLine = '';
+    var videoActionBtn = '';
+    if (existing.examMode === 'video') {
+      if (existing.videoUrl) {
+        videoStatusLine = '<div class="small mt-1 text-success fw-semibold">🎬 ลิงก์คลิปวิดีโอ: <a href="' + esEscape_(existing.videoUrl) + '" target="_blank" rel="noopener noreferrer" class="text-decoration-underline fw-bold">' + esEscape_(existing.videoUrl) + '</a></div>';
+        videoActionBtn = '<button type="button" class="btn btn-warning btn-sm fw-bold text-dark" onclick="esOpenLateVideoPanelAndFocus()">✏️ แก้ไขลิงก์คลิป</button>';
+      } else {
+        videoStatusLine = '<div class="small mt-1 text-danger fw-bold">⏳ ยังไม่ได้ส่งลิงก์คลิปวิดีโอ (YouTube / Facebook ความละเอียดไม่น้อยกว่า 720p HD)</div>';
+        videoActionBtn = '<button type="button" class="btn btn-warning btn-sm fw-bold text-dark" onclick="esOpenLateVideoPanelAndFocus()">🎬 ส่งลิงก์คลิปวิดีโอ</button>';
+      }
+    }
+
     banner.className = 'alert alert-success mb-3 shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2';
     banner.innerHTML =
       '<div>' +
         '<div class="fw-bold">✅ กลุ่ม "' + esEscape_(currentGroup.groupName) + '" มีคิวนัดสอบเค้าโครงแล้ว:</div>' +
         '<div class="mt-1 small">📅 <b>' + esEscape_(esFormatThaiDate_(existing.date)) + '</b> | ⏰ <b>' + esEscape_(existing.slotLabel) + '</b> | 📝 <b>' + esEscape_(existing.modeLabel) + '</b>' +
         (existing.bookedBy === 'teacher' ? ' <span class="badge bg-primary">ครูจัดคิวให้</span>' : '') + '</div>' +
+        videoStatusLine +
         '<div class="small text-muted mt-1">* หากต้องการเปลี่ยนวัน/เวลา สามารถเลือกวันใหม่ด้านล่างเพื่อย้ายคิวได้ทันที หรือกดปุ่มยกเลิกนัด</div>' +
       '</div>' +
       '<div class="d-flex gap-2 flex-wrap">' +
         (existing.examMode === 'online' && esGetOnlineMeetUrl_()
           ? '<a href="' + esEscape_(esGetOnlineMeetUrl_()) + '" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm fw-bold">🎥 เข้าห้องสอบ Google Meet</a>'
           : '') +
+        videoActionBtn +
         '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="esCancelLoggedInGroupBooking()">🗑️ ยกเลิกนัดเดิม</button>' +
       '</div>';
     banner.classList.remove('hidden');
+  }
+
+  function esToggleLateVideoPanel(forceOpen) {
+    var body = document.getElementById('esLateVideoPanelBody');
+    var btn = document.getElementById('esLateVideoToggleBtn');
+    if (!body) return;
+    var shouldOpen = (forceOpen === true) ? true : body.classList.contains('hidden');
+    body.classList.toggle('hidden', !shouldOpen);
+    if (btn) btn.innerText = shouldOpen ? '▲ ซ่อนช่องส่งลิงก์คลิป' : '▼ เปิดช่องส่งลิงก์คลิป';
+    if (shouldOpen) esRenderLateVideoPanel_();
+  }
+
+  function esOpenLateVideoPanelAndFocus() {
+    esToggleLateVideoPanel(true);
+    var card = document.getElementById('esLateVideoSubmitCard');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    var inp = document.getElementById('esLateVideoUrlInput');
+    if (inp) setTimeout(function() { inp.focus(); }, 250);
+  }
+
+  function esRenderLateVideoPanel_() {
+    var hasStudentGroup = (typeof currentStudent !== 'undefined' && currentStudent && typeof currentGroup !== 'undefined' && currentGroup && !isAdminMode);
+    var loggedInfo = document.getElementById('esLateVideoLoggedInInfo');
+    var guestFields = document.getElementById('esLateVideoGuestFields');
+    var urlInp = document.getElementById('esLateVideoUrlInput');
+    var submitBtn = document.getElementById('esLateVideoSubmitBtn');
+
+    if (hasStudentGroup) {
+      if (guestFields) guestFields.classList.add('hidden');
+      if (loggedInfo) loggedInfo.classList.remove('hidden');
+      var existing = esFindBookingByGroupId_(currentGroup.groupId);
+      if (!existing) {
+        if (loggedInfo) loggedInfo.innerHTML = '⚠️ กลุ่ม <b>' + esEscape_(currentGroup.groupName) + '</b> ยังไม่ได้นัดสอบ กรุณาเลือกวันสอบ รูปแบบ <b>"การสอบผ่านคลิปวิดีโอ"</b> และช่วงเวลาด้านล่างก่อนครับ';
+        if (submitBtn) submitBtn.disabled = true;
+      } else if (existing.examMode !== 'video') {
+        if (loggedInfo) loggedInfo.innerHTML = 'ℹ️ กลุ่ม <b>' + esEscape_(currentGroup.groupName) + '</b> จองรูปแบบ <b>' + esEscape_(existing.modeLabel) + '</b> ไว้ (ไม่ได้เลือกสอบผ่านคลิปวิดีโอ)';
+        if (submitBtn) submitBtn.disabled = true;
+      } else {
+        if (loggedInfo) {
+          loggedInfo.innerHTML = '✅ กลุ่ม <b>' + esEscape_(currentGroup.groupName) + '</b> | คิวสอบ: <b>' + esEscape_(esFormatThaiDate_(existing.date)) + '</b> (' + esEscape_(existing.slotLabel) + ')' +
+            (existing.videoUrl ? ' | สถานะ: <span class="badge bg-success">ส่งคลิปแล้ว</span>' : ' | สถานะ: <span class="badge bg-warning text-dark">⏳ รอส่งลิงก์คลิป</span>');
+        }
+        if (urlInp && !urlInp.value && existing.videoUrl) urlInp.value = existing.videoUrl;
+        if (submitBtn) submitBtn.disabled = false;
+      }
+      return;
+    }
+
+    // กรณีเข้าจากหน้าแรก (ยังไม่ได้ล็อกอิน)
+    if (loggedInfo) loggedInfo.classList.add('hidden');
+    if (guestFields) guestFields.classList.remove('hidden');
+    if (submitBtn) submitBtn.disabled = false;
+
+    var sel = document.getElementById('esLateVideoGroupSelect');
+    if (!sel) return;
+    var prevVal = sel.value || '';
+    var videoBookings = esState.bookings.filter(function(b) { return b.examMode === 'video'; });
+
+    sel.innerHTML = '<option value="">-- เลือกกลุ่มที่จองสอบผ่านคลิปวิดีโอไว้แล้ว (' + videoBookings.length + ' กลุ่ม) --</option>';
+    videoBookings.forEach(function(b) {
+      var stTag = b.videoUrl ? ' [✅ ส่งคลิปแล้ว]' : ' [⏳ รอส่งลิงก์คลิป]';
+      sel.innerHTML += '<option value="' + esEscape_(b.groupId) + '"' + (b.groupId === prevVal ? ' selected' : '') + '>' +
+        esEscape_(b.groupName) + ' (ห้อง ' + esEscape_(b.room || '-') + ') - ' + esEscape_(esFormatShortThaiDate_(b.date)) + ' ' + esEscape_(b.slotLabel) + stTag +
+      '</option>';
+    });
+    if (videoBookings.length === 0) {
+      sel.innerHTML = '<option value="">-- ยังไม่มีกลุ่มที่จองรูปแบบการสอบผ่านคลิปวิดีโอ --</option>';
+    }
+  }
+
+  function esOnLateVideoGroupChange() {
+    var sel = document.getElementById('esLateVideoGroupSelect');
+    var urlInp = document.getElementById('esLateVideoUrlInput');
+    if (!sel || !urlInp) return;
+    var existing = esFindBookingByGroupId_(sel.value);
+    urlInp.value = (existing && existing.videoUrl) ? existing.videoUrl : '';
+  }
+
+  function esIsValidYoutubeOrFacebookUrl_(rawUrl) {
+    var s = String(rawUrl || '').trim();
+    if (!s || /^(javascript|data|vbscript):/i.test(s)) return false;
+    var withProto = /^https?:\/\//i.test(s) ? s : ('https://' + s);
+    return /^https?:\/\/[^\s]+\.[^\s]+/i.test(withProto) && /(youtube\.com|youtu\.be|facebook\.com|fb\.watch|fb\.com)/i.test(withProto);
+  }
+
+  function esSubmitLateVideoLink() {
+    esHideAlert_();
+    var hasStudentGroup = (typeof currentStudent !== 'undefined' && currentStudent && typeof currentGroup !== 'undefined' && currentGroup && !isAdminMode);
+    var groupId = '';
+    var groupPass = '';
+    var studentId = '';
+
+    if (hasStudentGroup) {
+      groupId = currentGroup.groupId;
+      studentId = currentStudent.studentId;
+    } else {
+      groupId = (document.getElementById('esLateVideoGroupSelect').value || '').trim();
+      groupPass = (document.getElementById('esLateVideoGroupPass').value || '').trim();
+      if (!groupId) {
+        esShowAlert_('กรุณาเลือกกลุ่มที่จองสอบผ่านคลิปวิดีโอไว้ก่อนครับ', 'warning');
+        return;
+      }
+      if (!groupPass) {
+        esShowAlert_('กรุณากรอกรหัสผ่านประจำกลุ่มเพื่อยืนยันตัวตนครับ', 'warning');
+        return;
+      }
+    }
+
+    var videoUrl = (document.getElementById('esLateVideoUrlInput').value || '').trim();
+    if (!videoUrl) {
+      esShowAlert_('กรุณาวางลิงก์คลิปวิดีโอนำเสนอ (YouTube หรือ Facebook) ก่อนกดบันทึกครับ', 'warning');
+      return;
+    }
+    if (!esIsValidYoutubeOrFacebookUrl_(videoUrl)) {
+      esShowAlert_('กรุณาวางลิงก์จาก YouTube หรือ Facebook เท่านั้น (เช่น https://youtu.be/... หรือ https://www.facebook.com/...)', 'warning');
+      return;
+    }
+
+    var btn = document.getElementById('esLateVideoSubmitBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerText = '⏳ กำลังบันทึกลิงก์คลิป...';
+    }
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = '💾 บันทึกลิงก์คลิปวิดีโอ';
+        }
+        if (res && res.success) {
+          if (res.data) esApplyServerData_(res.data);
+          var passEl = document.getElementById('esLateVideoGroupPass');
+          if (passEl) passEl.value = '';
+          esShowAlert_('✅ ' + (res.message || 'บันทึกลิงก์คลิปวิดีโอเรียบร้อยแล้ว!'), 'success');
+        } else {
+          esShowAlert_((res && res.message) ? res.message : 'ไม่สามารถบันทึกลิงก์คลิปได้', 'danger');
+        }
+      })
+      .withFailureHandler(function(err) {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = '💾 บันทึกลิงก์คลิปวิดีโอ';
+        }
+        esShowAlert_('เกิดข้อผิดพลาด: ' + (err.message || err), 'danger');
+      })
+      .updateExamVideoLinkByStudent({
+        groupId: groupId,
+        groupPass: groupPass,
+        studentId: studentId,
+        videoUrl: videoUrl
+      });
   }
 
   function esChangeMonth(delta) {
@@ -885,34 +1260,56 @@
       else if (isFull) cardCls += ' slot-full';
       if (isSelected) cardCls += ' active';
 
-      var statusBadge = '';
+      // ป้ายสถานะบรรทัดเดียว กะทัดรัด ไม่ตัดบรรทัดเบี้ยว
+      var statusPill = '';
       if (isBlocked) {
-        statusBadge = '<span class="badge bg-secondary">🔒 ครูติดสอน (เฉพาะครูลงได้)</span>';
+        statusPill = '<span class="es-slot-pill es-pill-blocked">🔒 ติดสอน</span>';
       } else if (isFull) {
-        statusBadge = '<span class="badge bg-danger">🔴 เต็มแล้ว (' + count + '/' + esState.maxPerSlot + ' กลุ่ม)</span>';
+        statusPill = '<span class="es-slot-pill es-pill-full">🔴 เต็ม ' + count + '/' + esState.maxPerSlot + '</span>';
+      } else if (isSelected) {
+        statusPill = '<span class="es-slot-pill es-pill-selected">✅ เลือกแล้ว</span>';
       } else {
-        statusBadge = '<span class="badge bg-success">🟢 ว่าง (' + count + '/' + esState.maxPerSlot + ' กลุ่ม)</span>';
+        statusPill = '<span class="es-slot-pill es-pill-open">🟢 ว่าง ' + count + '/' + esState.maxPerSlot + '</span>';
       }
 
-      var bookedChipsHtml = '';
-      if (slotBookings.length > 0) {
-        bookedChipsHtml = '<div class="mt-2 pt-1 border-top">' +
-          slotBookings.map(function(b) {
-            return '<span class="es-booked-chip">📌 ' + esEscape_(b.groupName) + (b.room ? ' (' + esEscape_(b.room) + ')' : '') + '</span>';
-          }).join('') +
-        '</div>';
+      // จุดแสดงจำนวนที่นั่ง (3 จุด)
+      var dotsHtml = '<span class="es-seat-dots" title="จองแล้ว ' + count + ' จาก ' + esState.maxPerSlot + ' กลุ่ม">';
+      for (var d = 0; d < esState.maxPerSlot; d++) {
+        var dotCls = 'es-seat-dot';
+        if (d < count) dotCls += isFull ? ' filled-full' : ' filled';
+        dotsHtml += '<span class="' + dotCls + '"></span>';
       }
+      dotsHtml += '</span>';
+
+      // โซนล่างล็อกความสูงคงที่ (แสดงรายชื่อกลุ่มแบบตัดคำไม่ล้น หรือข้อความสถานะ)
+      var footerHtml = '';
+      if (slotBookings.length > 0) {
+        footerHtml = slotBookings.slice(0, esState.maxPerSlot).map(function(b, bIdx) {
+          var roomText = b.room ? (' (' + b.room + ')') : '';
+          return '<div class="es-booked-line" title="' + esEscape_(b.groupName + roomText) + '">' +
+            '<span>' + (bIdx + 1) + '.</span>' +
+            '<span class="es-booked-line-text">' + esEscape_(b.groupName + roomText) + '</span>' +
+          '</div>';
+        }).join('');
+      } else if (isBlocked) {
+        footerHtml = '<div class="es-slot-blocked-hint">คาบตารางสอนครู (เฉพาะครูจัดคิวได้)</div>';
+      } else {
+        footerHtml = '<div class="es-slot-empty-hint">ว่าง ' + esState.maxPerSlot + ' ที่นั่ง — แตะเพื่อเลือกคาบนี้</div>';
+      }
+
+      var slotTitlePrefix = (slot.id === 'LUNCH') ? '🍱 ' : '🕒 ';
 
       html += '<div class="col-12 col-md-6 col-lg-4">' +
         '<button type="button" class="' + cardCls + '" ' + (isDisabled ? 'disabled' : 'onclick="esSelectTimeSlot(\'' + slot.id + '\')"') + '>' +
-          '<div class="d-flex justify-content-between align-items-start gap-2 mb-1">' +
-            '<div>' +
-              '<div class="fw-bold text-dark">' + esEscape_(slot.label) + '</div>' +
-              '<div class="small text-muted">⏰ ' + esEscape_(slot.time) + '</div>' +
-            '</div>' +
-            statusBadge +
+          '<div class="es-slot-head">' +
+            '<span class="es-slot-title">' + slotTitlePrefix + esEscape_(slot.label) + '</span>' +
+            statusPill +
           '</div>' +
-          bookedChipsHtml +
+          '<div class="es-slot-meta">' +
+            '<span class="es-slot-time">⏰ ' + esEscape_(slot.time) + '</span>' +
+            dotsHtml +
+          '</div>' +
+          '<div class="es-slot-footer">' + footerHtml + '</div>' +
         '</button>' +
       '</div>';
     });
@@ -1056,13 +1453,15 @@
       }
     }
 
-    var noteParts = [];
+    var vUrl = '';
     if (esState.selectedMode === 'video') {
-      var vUrl = (document.getElementById('esVideoUrlInput').value || '').trim();
-      if (vUrl) noteParts.push('ลิงก์คลิป: ' + vUrl);
+      vUrl = (document.getElementById('esVideoUrlInput').value || '').trim();
+      if (vUrl && !esIsValidYoutubeOrFacebookUrl_(vUrl)) {
+        esShowAlert_('ลิงก์คลิปวิดีโอต้องเป็นลิงก์จาก YouTube หรือ Facebook เท่านั้น (หรือเว้นว่างไว้เพื่อส่งภายหลังได้ครับ)', 'warning');
+        return;
+      }
     }
     var extraNote = (document.getElementById('esStudentNoteInput').value || '').trim();
-    if (extraNote) noteParts.push(extraNote);
 
     var btn = document.getElementById('esConfirmBookBtn');
     if (btn) {
@@ -1077,7 +1476,8 @@
       date: esState.selectedDate,
       slotId: esState.selectedSlotId,
       examMode: esState.selectedMode,
-      note: noteParts.join(' | ')
+      videoUrl: vUrl,
+      note: extraNote
     };
 
     google.script.run
@@ -1190,6 +1590,11 @@
         '<td class="text-center"><span class="badge ' + modeBadgeCls + '">' + esEscape_(b.modeLabel) + '</span>' +
           (b.examMode === 'online' && esGetOnlineMeetUrl_()
             ? '<div class="mt-1"><a href="' + esEscape_(esGetOnlineMeetUrl_()) + '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm py-0 px-2 fw-bold" style="font-size:0.75rem;">🎥 เข้าห้อง Meet</a></div>'
+            : '') +
+          (b.examMode === 'video'
+            ? (b.videoUrl
+                ? '<div class="mt-1"><a href="' + esEscape_(b.videoUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-danger btn-sm py-0 px-2 fw-bold" style="font-size:0.75rem;">🎬 ดูคลิปวิดีโอ</a></div>'
+                : '<div class="mt-1"><span class="badge bg-light text-secondary border" style="font-size:0.7rem;">⏳ รอส่งลิงก์คลิป</span></div>')
             : '') +
         '</td>' +
         '<td class="text-center">' + whoBadge + '</td>' +
