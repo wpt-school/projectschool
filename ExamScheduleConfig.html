@@ -1,0 +1,780 @@
+<!-- ===================================================================== -->
+<!-- ไฟล์ ExamScheduleConfig.html : ตั้งค่าการนัดสอบเค้าโครง (นอกเวลา) สำหรับครูผู้สอน -->
+<!-- แยกไฟล์อิสระ ถูกแทรกเข้าสู่หน้าต่างครูผู้สอนอัตโนมัติ (ไม่แสดงในหน้านักเรียน 100%) -->
+<!-- ===================================================================== -->
+<style>
+  .tce-card {
+    border-radius: 16px;
+    border: 2px solid #7c3aed;
+    background: #ffffff;
+  }
+  .tce-header {
+    background: linear-gradient(135deg, #5b21b6, #7c3aed);
+    color: #ffffff;
+    cursor: pointer;
+  }
+  .tce-nav-pills .btn {
+    border-radius: 10px;
+    font-weight: 700;
+  }
+  .tce-timetable th {
+    background: #f5f3ff;
+    color: #4c1d95;
+    font-weight: 700;
+    vertical-align: middle;
+    text-align: center;
+  }
+  .tce-cell-btn {
+    width: 100%;
+    min-height: 46px;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 6px 4px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .tce-cell-open {
+    background: #ecfdf5;
+    border-color: #6ee7b7;
+    color: #065f46;
+  }
+  .tce-cell-open:hover {
+    background: #d1fae5;
+  }
+  .tce-cell-blocked {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #991b1b;
+  }
+  .tce-cell-blocked:hover {
+    background: #fee2e2;
+  }
+  .tce-lunch-row td, .tce-lunch-row th {
+    background-color: #fffbeb !important;
+  }
+  .tce-subpanel {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px;
+  }
+</style>
+
+<!-- เก็บหน้าต่างตั้งค่าไว้ใน <template> เพื่อไม่ให้แสดงในหน้านักเรียน 100% -->
+<template id="examScheduleConfigTemplate">
+  <div class="card tce-card mb-4 shadow-sm" id="examScheduleConfigSection">
+    <div class="card-header tce-header d-flex justify-content-between align-items-center flex-wrap gap-2 py-3" onclick="tceTogglePanelBody()">
+      <div>
+        <h6 class="fw-bold m-0">📅 ตั้งค่าการนัดสอบเค้าโครง (นอกเวลา) & จัดตารางสอบรายกลุ่ม (คลิกเพื่อพับเก็บ/ขยาย)</h6>
+        <div class="small text-light mt-1">
+          กำหนดตารางสอน จ.–ศ. (คาบ 1–8 + พักกลางวัน) | ตั้งวันหยุด/กิจกรรม | ครูลงคิวสอบให้กลุ่มเองได้ทุกคาบ (สูงสุด 3 กลุ่ม/คาบ)
+        </div>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <span id="tceTotalBookedBadge" class="badge bg-warning text-dark">นัดสอบแล้ว 0 กลุ่ม</span>
+        <button type="button" class="btn btn-light btn-sm fw-bold text-dark" onclick="event.stopPropagation(); loadTeacherExamScheduleConfig(true);">
+          🔄 รีเฟรช
+        </button>
+      </div>
+    </div>
+
+    <div id="tcePanelBody" class="card-body">
+      <div id="tceAlertBox" class="alert hidden mb-3" role="alert"></div>
+
+      <!-- แถบแท็บเลือกหัวข้อตั้งค่า 3 ส่วน -->
+      <div class="tce-nav-pills d-flex flex-wrap gap-2 mb-3">
+        <button type="button" id="tceTabBtn_timetable" class="btn btn-primary btn-touch" onclick="tceSwitchTab('timetable')">
+          1) 🗓️ ตารางสอน (จ.–ศ.)
+        </button>
+        <button type="button" id="tceTabBtn_holidays" class="btn btn-outline-danger btn-touch" onclick="tceSwitchTab('holidays')">
+          2) 🚫 วันหยุด / วันกิจกรรม
+        </button>
+        <button type="button" id="tceTabBtn_manual" class="btn btn-outline-success btn-touch" onclick="tceSwitchTab('manual')">
+          3) 👨‍🏫 ครูลงกลุ่มสอบเอง & ตารางคิวทั้งหมด
+        </button>
+      </div>
+
+      <!-- =========================================================
+           แท็บที่ 1: กำหนดตารางสอน จันทร์ - ศุกร์ (9 คาบ)
+           ========================================================= -->
+      <div id="tceTabPane_timetable" class="tce-subpanel">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h6 class="fw-bold text-primary m-0">🗓️ ระบุตารางสอนประจำสัปดาห์ (วันจันทร์ – วันศุกร์)</h6>
+            <div class="small text-muted mt-1">
+              แตะช่องที่ครู <b>"ติดสอน"</b> เพื่อล็อกเป็นสีแดง (<b class="text-danger">🔒 ติดสอน</b>) นักเรียนจะไม่สามารถเลือกคาบนั้นได้ มีเพียงครูผู้สอนเท่านั้นที่สามารถจัดลงกลุ่มในคาบนั้นได้
+            </div>
+          </div>
+          <div class="d-flex gap-2 flex-wrap">
+            <button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="tceBulkSetTimetable(true)">🔒 ล็อกทุกคาบ (เฉพาะครู)</button>
+            <button type="button" class="btn btn-outline-success btn-sm fw-bold" onclick="tceBulkSetTimetable(false)">🟢 เปิดว่างทุกคาบ</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-bordered align-middle bg-white tce-timetable mb-3">
+            <thead>
+              <tr>
+                <th style="min-width: 175px;">คาบ / ช่วงเวลา</th>
+                <th style="min-width: 115px;">วันจันทร์</th>
+                <th style="min-width: 115px;">วันอังคาร</th>
+                <th style="min-width: 115px;">วันพุธ</th>
+                <th style="min-width: 115px;">วันพฤหัสบดี</th>
+                <th style="min-width: 115px;">วันศุกร์</th>
+              </tr>
+            </thead>
+            <tbody id="tceTimetableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <small class="text-muted">* โควต้าทุกคาบจำกัดสูงสุด <b>3 กลุ่มต่อคาบ</b> โดยอัตโนมัติ</small>
+          <button type="button" id="tceSaveTimetableBtn" class="btn btn-primary btn-touch px-4 fw-bold shadow-sm" onclick="tceSaveConfigToServer('timetable')">
+            💾 บันทึกการตั้งค่าตารางสอน
+          </button>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           แท็บที่ 2: กำหนดวันหยุด / วันกิจกรรม (งดนัดสอบ)
+           ========================================================= -->
+      <div id="tceTabPane_holidays" class="tce-subpanel hidden">
+        <h6 class="fw-bold text-danger mb-1">🚫 กำหนดวันหยุด / วันกิจกรรม (วันที่ไม่สามารถนัดสอบได้)</h6>
+        <p class="small text-muted mb-3">วันที่เพิ่มในรายการนี้จะแสดงเป็นสีแดงพร้อมเหตุผลในปฏิทิน และนักเรียนจะไม่สามารถเลือกนัดสอบในวันนั้นได้</p>
+
+        <div class="row g-2 align-items-end mb-3 p-3 bg-white rounded border">
+          <div class="col-12 col-md-4">
+            <label class="form-label fw-bold small mb-1">1) เลือกวันที่ (วัน/เดือน/ปี)</label>
+            <input type="date" id="tceHolidayDateInput" class="form-control">
+          </div>
+          <div class="col-12 col-md-5">
+            <label class="form-label fw-bold small mb-1">2) ระบุเหตุผล / หมายเหตุ</label>
+            <input type="text" id="tceHolidayReasonInput" class="form-control" placeholder="เช่น วันกีฬาสี, วันประชุมครู, วันหยุดนักขัตฤกษ์">
+          </div>
+          <div class="col-12 col-md-3">
+            <button type="button" id="tceAddHolidayBtn" class="btn btn-danger btn-touch w-100 fw-bold" onclick="tceAddHolidayItem()">
+              ➕ เพิ่มวันหยุด/กิจกรรม
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover align-middle bg-white mb-0 small">
+            <thead class="table-light text-center">
+              <tr>
+                <th style="width: 28%;">วันที่</th>
+                <th>เหตุผล / หมายเหตุ</th>
+                <th style="width: 16%;">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="tceHolidaysTableBody">
+              <tr><td colspan="3" class="text-center text-muted py-3">ยังไม่มีวันหยุด/วันกิจกรรมที่กำหนดไว้</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           แท็บที่ 3: ครูจัดลงกลุ่มสอบด้วยตนเอง & ตารางคิวสอบทั้งหมด
+           ========================================================= -->
+      <div id="tceTabPane_manual" class="tce-subpanel hidden">
+        <!-- ส่วนที่ 3.1: ครูลงกลุ่มสอบเอง -->
+        <div class="card border-success mb-4 shadow-sm">
+          <div class="card-header bg-success text-white fw-bold py-2">
+            👨‍🏫 จัดลงตารางสอบให้กลุ่มด้วยตนเอง (ครูสามารถลงได้แม้เป็นคาบที่ติดสอน/ล็อกไว้ — สูงสุด 3 กลุ่ม/คาบ)
+          </div>
+          <div class="card-body bg-white">
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <label class="form-label fw-bold small">1) เลือกวันที่สอบ</label>
+                <input type="date" id="tceManualDateInput" class="form-control" onchange="tceRefreshManualSlotDropdown()">
+                <div id="tceManualDateHint" class="form-text"></div>
+              </div>
+
+              <div class="col-12 col-md-4">
+                <label class="form-label fw-bold small">2) เลือกคาบ / ช่วงเวลา (ครูลงได้ทุกคาบที่ยังไม่เต็ม 3 กลุ่ม)</label>
+                <select id="tceManualSlotSelect" class="form-select"></select>
+              </div>
+
+              <div class="col-12 col-md-4">
+                <label class="form-label fw-bold small">3) รูปแบบการสอบ</label>
+                <select id="tceManualModeSelect" class="form-select">
+                  <option value="normal">1) สอบนำเสนอรูปแบบปกติ</option>
+                  <option value="online">2) การสอบรูปแบบออนไลน์</option>
+                  <option value="video">3) การสอบผ่านคลิปวิดีโอ</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-4">
+                <label class="form-label fw-bold small">4) กรองห้องเรียน</label>
+                <select id="tceManualRoomSelect" class="form-select" onchange="tcePopulateManualGroupDropdown()"></select>
+              </div>
+
+              <div class="col-12 col-md-5">
+                <label class="form-label fw-bold small">5) เลือกกลุ่มที่ต้องการลงสอบ</label>
+                <select id="tceManualGroupSelect" class="form-select"></select>
+              </div>
+
+              <div class="col-12 col-md-3">
+                <label class="form-label fw-bold small">6) หมายเหตุ (ถ้ามี)</label>
+                <input type="text" id="tceManualNoteInput" class="form-control" placeholder="เช่น ห้องคอม 2 / ลิงก์ Meet">
+              </div>
+            </div>
+
+            <div class="mt-3 text-end">
+              <button type="button" id="tceManualBookBtn" class="btn btn-success btn-touch px-4 fw-bold shadow-sm" onclick="tceSubmitTeacherManualBook()">
+                ✅ บันทึกลงตารางสอบให้กลุ่มนี้
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ส่วนที่ 3.2: ตารางคิวนัดสอบทั้งหมด -->
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <h6 class="fw-bold text-dark m-0">📋 ตารางคิวนัดสอบเค้าโครงทั้งหมด</h6>
+          <div class="d-flex gap-2 flex-wrap align-items-center">
+            <input type="date" id="tceFilterBookingDate" class="form-control form-control-sm" style="width:auto; min-height:36px;" onchange="tceRenderBookingsTable()">
+            <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" onclick="document.getElementById('tceFilterBookingDate').value=''; tceRenderBookingsTable();">แสดงทุกวัน</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-bordered table-hover align-middle bg-white mb-0 small">
+            <thead class="table-dark text-center">
+              <tr>
+                <th style="width: 15%;">วันที่สอบ</th>
+                <th style="width: 17%;">คาบ / เวลา</th>
+                <th>กลุ่ม / ห้อง / โครงงาน</th>
+                <th style="width: 16%;">รูปแบบการสอบ</th>
+                <th style="width: 15%;">หมายเหตุ / คลิป</th>
+                <th style="width: 11%;">ผู้ลงคิว</th>
+                <th style="width: 10%;">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="tceAllBookingsBody">
+              <tr><td colspan="7" class="text-center text-muted py-3">ยังไม่มีรายการนัดสอบในระบบ</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</template>
+
+<script>
+  // =====================================================================
+  // สคริปต์ควบคุมหน้าตั้งค่าการนัดสอบเค้าโครงของครูผู้สอน (ExamScheduleConfig.html)
+  // =====================================================================
+  var TCE_THAI_MONTHS = [
+    'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+  ];
+  var TCE_THAI_DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+
+  var TCE_DEFAULT_SLOTS = [
+    { id: 'P1',    label: 'คาบ 1',         time: '08.30 - 09.20 น.' },
+    { id: 'P2',    label: 'คาบ 2',         time: '09.20 - 10.10 น.' },
+    { id: 'P3',    label: 'คาบ 3',         time: '10.10 - 11.00 น.' },
+    { id: 'P4',    label: 'คาบ 4',         time: '11.00 - 11.50 น.' },
+    { id: 'LUNCH', label: 'คาบพักกลางวัน', time: '11.50 - 12.50 น.' },
+    { id: 'P5',    label: 'คาบ 5',         time: '12.50 - 13.40 น.' },
+    { id: 'P6',    label: 'คาบ 6',         time: '13.40 - 14.30 น.' },
+    { id: 'P7',    label: 'คาบ 7',         time: '14.30 - 15.20 น.' },
+    { id: 'P8',    label: 'คาบ 8',         time: '15.20 - 16.10 น.' }
+  ];
+
+  var tceState = {
+    activeTab: 'timetable',
+    maxPerSlot: 3,
+    timeSlots: TCE_DEFAULT_SLOTS,
+    config: {
+      teachingSchedule: { '1': {}, '2': {}, '3': {}, '4': {}, '5': {} },
+      holidays: []
+    },
+    bookings: [],
+    groups: []
+  };
+
+  function tceEscape_(str) {
+    if (typeof escapeHtml === 'function') return escapeHtml(str);
+    return String(str === null || str === undefined ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function tceTodayYMD_() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function tceFormatThaiDate_(ymd) {
+    var parts = String(ymd || '').split('-');
+    if (parts.length !== 3) return ymd || '-';
+    var dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    return 'วัน' + TCE_THAI_DAYS[dt.getDay()] + 'ที่ ' + dt.getDate() + ' ' + TCE_THAI_MONTHS[dt.getMonth()] + ' ' + (dt.getFullYear() + 543);
+  }
+
+  function tceShowAlert_(msg, type) {
+    var box = document.getElementById('tceAlertBox');
+    if (!box) return;
+    box.className = 'alert alert-' + (type || 'info') + ' mb-3';
+    box.innerText = msg;
+    box.classList.remove('hidden');
+  }
+
+  function tceHideAlert_() {
+    var box = document.getElementById('tceAlertBox');
+    if (box) box.classList.add('hidden');
+  }
+
+  function tceTogglePanelBody() {
+    var body = document.getElementById('tcePanelBody');
+    if (body) body.classList.toggle('hidden');
+  }
+
+  function tceSwitchTab(tabName) {
+    tceState.activeTab = tabName;
+    var tabs = ['timetable', 'holidays', 'manual'];
+    var activeCls = { timetable: 'btn-primary', holidays: 'btn-danger', manual: 'btn-success' };
+    var outlineCls = { timetable: 'btn-outline-primary', holidays: 'btn-outline-danger', manual: 'btn-outline-success' };
+
+    tabs.forEach(function(t) {
+      var pane = document.getElementById('tceTabPane_' + t);
+      var btn = document.getElementById('tceTabBtn_' + t);
+      if (pane) pane.classList.toggle('hidden', t !== tabName);
+      if (btn) btn.className = 'btn btn-touch ' + (t === tabName ? activeCls[t] : outlineCls[t]);
+    });
+  }
+
+  function injectExamScheduleConfigCardIfNeeded() {
+    var mountPoint = document.getElementById('examScheduleConfigMountPoint');
+    if (!mountPoint) return;
+    if (document.getElementById('examScheduleConfigSection')) return;
+
+    var tpl = document.getElementById('examScheduleConfigTemplate');
+    if (!tpl) return;
+
+    mountPoint.innerHTML = tpl.innerHTML;
+
+    // ตั้งค่าวันที่เริ่มต้นให้ช่องเลือกวันที่ครูลงกลุ่มเอง
+    var manualDateEl = document.getElementById('tceManualDateInput');
+    if (manualDateEl && !manualDateEl.value) {
+      manualDateEl.value = tceTodayYMD_();
+    }
+
+    tceSwitchTab(tceState.activeTab);
+    loadTeacherExamScheduleConfig(false);
+  }
+
+  function loadTeacherExamScheduleConfig(showMsg) {
+    if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (!res || !res.success) {
+          if (showMsg) tceShowAlert_((res && res.message) ? res.message : 'ไม่สามารถโหลดข้อมูลตั้งค่าตารางสอบได้', 'danger');
+          return;
+        }
+        tceApplyServerData_(res);
+        if (showMsg) tceShowAlert_('✅ โหลดข้อมูลตั้งค่าและคิวนัดสอบล่าสุดเรียบร้อยแล้ว', 'info');
+      })
+      .withFailureHandler(function(err) {
+        if (showMsg) tceShowAlert_('เกิดข้อผิดพลาด: ' + (err.message || err), 'danger');
+      })
+      .getExamScheduleData();
+  }
+
+  function tceApplyServerData_(res) {
+    var cfg = res.config || {};
+    var sched = cfg.teachingSchedule || {};
+    ['1', '2', '3', '4', '5'].forEach(function(d) {
+      if (!sched[d] || typeof sched[d] !== 'object') sched[d] = {};
+    });
+    tceState.config = {
+      teachingSchedule: sched,
+      holidays: Array.isArray(cfg.holidays) ? cfg.holidays : []
+    };
+    tceState.bookings = Array.isArray(res.bookings) ? res.bookings : [];
+    tceState.groups = Array.isArray(res.groups) ? res.groups : [];
+    tceState.timeSlots = (res.timeSlots && res.timeSlots.length) ? res.timeSlots : TCE_DEFAULT_SLOTS;
+    tceState.maxPerSlot = res.maxPerSlot || 3;
+
+    var badge = document.getElementById('tceTotalBookedBadge');
+    if (badge) badge.innerText = 'นัดสอบแล้ว ' + tceState.bookings.length + ' กลุ่ม';
+
+    tceRenderTimetable_();
+    tceRenderHolidaysTable_();
+    tcePopulateManualRoomDropdown_();
+    tceRefreshManualSlotDropdown();
+    tceRenderBookingsTable();
+  }
+
+  // ---------------- แท็บที่ 1: ตารางสอน จ.-ศ. ----------------
+  function tceRenderTimetable_() {
+    var tbody = document.getElementById('tceTimetableBody');
+    if (!tbody) return;
+    var sched = tceState.config.teachingSchedule || {};
+
+    tbody.innerHTML = tceState.timeSlots.map(function(slot) {
+      var rowCls = (slot.id === 'LUNCH') ? ' class="tce-lunch-row"' : '';
+      var colsHtml = ['1', '2', '3', '4', '5'].map(function(dayKey) {
+        var isBlocked = Boolean(sched[dayKey] && sched[dayKey][slot.id]);
+        var btnCls = isBlocked ? 'tce-cell-btn tce-cell-blocked' : 'tce-cell-btn tce-cell-open';
+        var btnTxt = isBlocked ? '🔒 ติดสอน (เฉพาะครู)' : '🟢 ว่าง (นักเรียนจองได้)';
+        return '<td class="p-1 text-center">' +
+          '<button type="button" class="' + btnCls + '" onclick="tceToggleTimetableCell(\'' + dayKey + '\', \'' + slot.id + '\')">' +
+            btnTxt +
+          '</button>' +
+        '</td>';
+      }).join('');
+
+      return '<tr' + rowCls + '>' +
+        '<th class="text-start px-3">' +
+          '<div class="fw-bold">' + tceEscape_(slot.label) + '</div>' +
+          '<div class="small fw-normal text-muted">' + tceEscape_(slot.time) + '</div>' +
+        '</th>' +
+        colsHtml +
+      '</tr>';
+    }).join('');
+  }
+
+  function tceToggleTimetableCell(dayKey, slotId) {
+    if (!tceState.config.teachingSchedule[dayKey]) {
+      tceState.config.teachingSchedule[dayKey] = {};
+    }
+    var cur = Boolean(tceState.config.teachingSchedule[dayKey][slotId]);
+    tceState.config.teachingSchedule[dayKey][slotId] = !cur;
+    tceRenderTimetable_();
+  }
+
+  function tceBulkSetTimetable(blockedVal) {
+    ['1', '2', '3', '4', '5'].forEach(function(d) {
+      tceState.config.teachingSchedule[d] = {};
+      tceState.timeSlots.forEach(function(slot) {
+        tceState.config.teachingSchedule[d][slot.id] = Boolean(blockedVal);
+      });
+    });
+    tceRenderTimetable_();
+  }
+
+  function tceSaveConfigToServer(sourceAction) {
+    tceHideAlert_();
+    var btn = document.getElementById('tceSaveTimetableBtn');
+    if (btn && sourceAction === 'timetable') {
+      btn.disabled = true;
+      btn.innerText = '⏳ กำลังบันทึกตารางสอน...';
+    }
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (btn && sourceAction === 'timetable') {
+          btn.disabled = false;
+          btn.innerText = '💾 บันทึกการตั้งค่าตารางสอน';
+        }
+        if (res && res.success) {
+          if (res.data) tceApplyServerData_(res.data);
+          tceShowAlert_('✅ ' + (res.message || 'บันทึกการตั้งค่าเรียบร้อยแล้ว!'), 'success');
+        } else {
+          tceShowAlert_((res && res.message) ? res.message : 'ไม่สามารถบันทึกการตั้งค่าได้', 'danger');
+        }
+      })
+      .withFailureHandler(function(err) {
+        if (btn && sourceAction === 'timetable') {
+          btn.disabled = false;
+          btn.innerText = '💾 บันทึกการตั้งค่าตารางสอน';
+        }
+        tceShowAlert_('เกิดข้อผิดพลาด: ' + (err.message || err), 'danger');
+      })
+      .saveExamScheduleConfig(tceState.config);
+  }
+
+  // ---------------- แท็บที่ 2: วันหยุด / วันกิจกรรม ----------------
+  function tceRenderHolidaysTable_() {
+    var tbody = document.getElementById('tceHolidaysTableBody');
+    if (!tbody) return;
+    var list = (tceState.config.holidays || []).slice().sort(function(a, b) {
+      return String(a.date).localeCompare(String(b.date));
+    });
+
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">ยังไม่มีวันหยุด/วันกิจกรรมที่กำหนดไว้</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(function(h) {
+      return '<tr>' +
+        '<td class="fw-bold text-danger">' + tceEscape_(tceFormatThaiDate_(h.date)) + '</td>' +
+        '<td>' + tceEscape_(h.reason || '-') + '</td>' +
+        '<td class="text-center">' +
+          '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="tceRemoveHolidayItem(\'' + tceEscape_(h.date) + '\')">🗑️ ลบ</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function tceAddHolidayItem() {
+    tceHideAlert_();
+    var dateEl = document.getElementById('tceHolidayDateInput');
+    var reasonEl = document.getElementById('tceHolidayReasonInput');
+    var dateVal = dateEl ? dateEl.value.trim() : '';
+    var reasonVal = reasonEl ? reasonEl.value.trim() : '';
+
+    if (!dateVal) {
+      tceShowAlert_('⚠️ กรุณาเลือกวันที่ที่ต้องการกำหนดเป็นวันหยุด/วันกิจกรรมก่อนครับ', 'warning');
+      return;
+    }
+    if (!reasonVal) {
+      tceShowAlert_('⚠️ กรุณาระบุเหตุผลหรือหมายเหตุสำหรับวันที่หยุด (เช่น วันกีฬาสี, ประชุมครู)', 'warning');
+      return;
+    }
+
+    // แทนที่หากวันที่ซ้ำ หรือเพิ่มใหม่
+    var list = tceState.config.holidays || [];
+    var updated = false;
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].date) === dateVal) {
+        list[i].reason = reasonVal;
+        updated = true;
+        break;
+      }
+    }
+    if (!updated) {
+      list.push({ date: dateVal, reason: reasonVal });
+    }
+    tceState.config.holidays = list;
+
+    if (dateEl) dateEl.value = '';
+    if (reasonEl) reasonEl.value = '';
+
+    tceRenderHolidaysTable_();
+    tceSaveConfigToServer('holiday');
+  }
+
+  function tceRemoveHolidayItem(dateVal) {
+    if (!confirm('ต้องการลบวันหยุด ' + tceFormatThaiDate_(dateVal) + ' ออกจากรายการใช่หรือไม่?')) return;
+    tceState.config.holidays = (tceState.config.holidays || []).filter(function(h) {
+      return String(h.date) !== String(dateVal);
+    });
+    tceRenderHolidaysTable_();
+    tceSaveConfigToServer('holiday');
+  }
+
+  // ---------------- แท็บที่ 3: ครูจัดลงกลุ่มสอบด้วยตนเอง & ตารางคิวทั้งหมด ----------------
+  function tceRefreshManualSlotDropdown() {
+    var dateEl = document.getElementById('tceManualDateInput');
+    var slotSel = document.getElementById('tceManualSlotSelect');
+    var hintEl = document.getElementById('tceManualDateHint');
+    if (!dateEl || !slotSel) return;
+
+    var ymd = dateEl.value;
+    var dow = -1;
+    var holidayObj = null;
+
+    if (ymd) {
+      var parts = ymd.split('-');
+      if (parts.length === 3) {
+        dow = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).getDay();
+      }
+      holidayObj = (tceState.config.holidays || []).find(function(h) { return String(h.date) === ymd; });
+    }
+
+    if (hintEl) {
+      if (!ymd) {
+        hintEl.innerHTML = '';
+      } else if (holidayObj) {
+        hintEl.innerHTML = '<span class="text-danger fw-bold">🚫 วันหยุด/กิจกรรม: ' + tceEscape_(holidayObj.reason) + ' (นักเรียนจองไม่ได้ แต่ครูยังจัดลงเองได้)</span>';
+      } else if (dow === 0 || dow === 6) {
+        hintEl.innerHTML = '<span class="text-primary fw-bold">📅 ' + tceEscape_(tceFormatThaiDate_(ymd)) + ' (เสาร์–อาทิตย์ / เฉพาะครูจัดลงได้)</span>';
+      } else {
+        hintEl.innerHTML = '<span class="text-success fw-semibold">📅 ' + tceEscape_(tceFormatThaiDate_(ymd)) + '</span>';
+      }
+    }
+
+    var prevSlot = slotSel.value || '';
+    var schedDay = (dow >= 1 && dow <= 5 && tceState.config.teachingSchedule[String(dow)]) ? tceState.config.teachingSchedule[String(dow)] : {};
+
+    slotSel.innerHTML = '';
+    tceState.timeSlots.forEach(function(slot) {
+      var count = tceState.bookings.filter(function(b) {
+        return String(b.date) === String(ymd) && String(b.slotId) === String(slot.id);
+      }).length;
+      var isBlocked = Boolean(schedDay[slot.id]);
+      var isFull = count >= tceState.maxPerSlot;
+      var tag = isBlocked ? ' [🔒 คาบสอน - ครูลงได้]' : ' [🟢 คาบว่าง]';
+      var quotaTag = ' (' + count + '/' + tceState.maxPerSlot + ' กลุ่ม)' + (isFull ? ' - เต็มแล้ว' : '');
+
+      var opt = document.createElement('option');
+      opt.value = slot.id;
+      opt.text = slot.label + ' (' + slot.time + ')' + tag + quotaTag;
+      if (isFull) opt.disabled = true;
+      if (slot.id === prevSlot && !isFull) opt.selected = true;
+      slotSel.appendChild(opt);
+    });
+  }
+
+  function tcePopulateManualRoomDropdown_() {
+    var roomSel = document.getElementById('tceManualRoomSelect');
+    if (!roomSel) return;
+    var prevRoom = roomSel.value || 'ALL';
+    var rooms = {};
+    tceState.groups.forEach(function(g) {
+      var r = g.room || 'ไม่ระบุห้อง';
+      rooms[r] = (rooms[r] || 0) + 1;
+    });
+    var sorted = Object.keys(rooms).sort();
+    roomSel.innerHTML = '<option value="ALL">📌 ทุกห้องเรียน (' + tceState.groups.length + ' กลุ่ม)</option>';
+    sorted.forEach(function(r) {
+      roomSel.innerHTML += '<option value="' + tceEscape_(r) + '"' + (r === prevRoom ? ' selected' : '') + '>ห้อง ' + tceEscape_(r) + ' (' + rooms[r] + ' กลุ่ม)</option>';
+    });
+    tcePopulateManualGroupDropdown();
+  }
+
+  function tcePopulateManualGroupDropdown() {
+    var roomSel = document.getElementById('tceManualRoomSelect');
+    var grpSel = document.getElementById('tceManualGroupSelect');
+    if (!grpSel) return;
+    var roomVal = roomSel ? roomSel.value : 'ALL';
+    var prevGrp = grpSel.value || '';
+
+    var filtered = tceState.groups.filter(function(g) {
+      if (roomVal === 'ALL') return true;
+      return (g.room || 'ไม่ระบุห้อง') === roomVal;
+    });
+
+    grpSel.innerHTML = '<option value="">-- เลือกกลุ่มโครงงาน --</option>';
+    filtered.forEach(function(g) {
+      var existing = tceState.bookings.find(function(b) { return String(b.groupId) === String(g.groupId); });
+      var existTag = existing ? (' [มีนัดเดิม: ' + existing.date + ' ' + existing.slotLabel + ']') : '';
+      grpSel.innerHTML += '<option value="' + tceEscape_(g.groupId) + '"' + (g.groupId === prevGrp ? ' selected' : '') + '>' +
+        tceEscape_(g.groupName) + ' (ห้อง ' + tceEscape_(g.room || '-') + ') - ' + tceEscape_(g.projectTitle || 'ยังไม่ระบุชื่อโครงงาน') + tceEscape_(existTag) +
+      '</option>';
+    });
+  }
+
+  function tceSubmitTeacherManualBook() {
+    tceHideAlert_();
+    var dateVal = (document.getElementById('tceManualDateInput').value || '').trim();
+    var slotId = (document.getElementById('tceManualSlotSelect').value || '').trim();
+    var modeVal = (document.getElementById('tceManualModeSelect').value || 'normal').trim();
+    var groupId = (document.getElementById('tceManualGroupSelect').value || '').trim();
+    var noteVal = (document.getElementById('tceManualNoteInput').value || '').trim();
+
+    if (!dateVal) return tceShowAlert_('⚠️ กรุณาเลือกวันที่สอบก่อนครับ', 'warning');
+    if (!slotId) return tceShowAlert_('⚠️ กรุณาเลือกคาบสอบที่ยังไม่เต็ม 3 กลุ่มครับ', 'warning');
+    if (!groupId) return tceShowAlert_('⚠️ กรุณาเลือกกลุ่มนักเรียนที่ต้องการจัดลงสอบครับ', 'warning');
+
+    var btn = document.getElementById('tceManualBookBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerText = '⏳ กำลังบันทึกลงตารางสอบ...';
+    }
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = '✅ บันทึกลงตารางสอบให้กลุ่มนี้';
+        }
+        if (res && res.success) {
+          if (res.data) tceApplyServerData_(res.data);
+          var noteEl = document.getElementById('tceManualNoteInput');
+          if (noteEl) noteEl.value = '';
+          tceShowAlert_('✅ ' + (res.message || 'ลงตารางสอบให้กลุ่มเรียบร้อยแล้ว!'), 'success');
+        } else {
+          tceShowAlert_((res && res.message) ? res.message : 'ไม่สามารถบันทึกคิวสอบได้', 'danger');
+        }
+      })
+      .withFailureHandler(function(err) {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = '✅ บันทึกลงตารางสอบให้กลุ่มนี้';
+        }
+        tceShowAlert_('เกิดข้อผิดพลาด: ' + (err.message || err), 'danger');
+      })
+      .bookExamSlotByTeacher({
+        groupId: groupId,
+        date: dateVal,
+        slotId: slotId,
+        examMode: modeVal,
+        note: noteVal
+      });
+  }
+
+  function tceRenderBookingsTable() {
+    var tbody = document.getElementById('tceAllBookingsBody');
+    if (!tbody) return;
+    var filterDate = (document.getElementById('tceFilterBookingDate') && document.getElementById('tceFilterBookingDate').value) || '';
+
+    var list = tceState.bookings.slice();
+    if (filterDate) {
+      list = list.filter(function(b) { return String(b.date) === String(filterDate); });
+    }
+
+    var slotOrder = {};
+    tceState.timeSlots.forEach(function(s, idx) { slotOrder[s.id] = idx; });
+
+    list.sort(function(a, b) {
+      if (a.date !== b.date) return String(a.date).localeCompare(String(b.date));
+      return (slotOrder[a.slotId] || 0) - (slotOrder[b.slotId] || 0);
+    });
+
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">ไม่พบรายการนัดสอบในช่วงเวลานี้</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(function(b) {
+      var modeBadgeCls = b.examMode === 'online' ? 'bg-info text-dark' : (b.examMode === 'video' ? 'bg-warning text-dark' : 'bg-success');
+      var whoBadge = b.bookedBy === 'teacher'
+        ? '<span class="badge bg-primary">👨‍🏫 ครูจัดให้</span>'
+        : '<span class="badge bg-secondary">🎓 นักเรียนจอง</span>';
+
+      return '<tr>' +
+        '<td class="text-center fw-semibold">' + tceEscape_(tceFormatThaiDate_(b.date)) + '</td>' +
+        '<td class="text-center">' + tceEscape_(b.slotLabel) + '</td>' +
+        '<td><strong>' + tceEscape_(b.groupName) + '</strong> <span class="text-muted">(ห้อง ' + tceEscape_(b.room || '-') + ')</span>' +
+          '<div class="text-muted" style="font-size:0.78rem;">' + tceEscape_(b.projectTitle || '-') + '</div></td>' +
+        '<td class="text-center"><span class="badge ' + modeBadgeCls + '">' + tceEscape_(b.modeLabel) + '</span></td>' +
+        '<td class="small">' + tceEscape_(b.note || '-') + '</td>' +
+        '<td class="text-center">' + whoBadge + '</td>' +
+        '<td class="text-center">' +
+          '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="tceDeleteBooking(\'' + tceEscape_(b.groupId) + '\')">🗑️ ลบ</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function tceDeleteBooking(groupId) {
+    var found = tceState.bookings.find(function(b) { return String(b.groupId) === String(groupId); });
+    var gName = found ? found.groupName : groupId;
+    if (!confirm('ยืนยันการลบคิวนัดสอบของกลุ่ม "' + gName + '" ใช่หรือไม่?')) return;
+
+    tceHideAlert_();
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.success) {
+          if (res.data) tceApplyServerData_(res.data);
+          tceShowAlert_('🗑️ ' + (res.message || 'ลบคิวนัดสอบเรียบร้อยแล้ว'), 'warning');
+        } else {
+          tceShowAlert_((res && res.message) ? res.message : 'ไม่สามารถลบคิวนัดสอบได้', 'danger');
+        }
+      })
+      .withFailureHandler(function(err) {
+        tceShowAlert_('เกิดข้อผิดพลาด: ' + (err.message || err), 'danger');
+      })
+      .deleteExamBookingByTeacher(groupId);
+  }
+
+  // เฝ้าดูการเปิดหน้าต่างครูผู้สอน (#teacherActiveMount) เพื่อแทรกการ์ดตั้งค่าตารางสอบอัตโนมัติ
+  window.addEventListener('DOMContentLoaded', function() {
+    var mountTarget = document.getElementById('teacherActiveMount');
+    if (mountTarget) {
+      var observer = new MutationObserver(function() {
+        injectExamScheduleConfigCardIfNeeded();
+      });
+      observer.observe(mountTarget, { childList: true, subtree: true });
+    }
+    injectExamScheduleConfigCardIfNeeded();
+  });
+</script>
