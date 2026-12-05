@@ -100,7 +100,7 @@
     }
 
     function hideAllMainSections() {
-      var sectionIds = ['loginSection', 'allProjectsSection', 'dashboardSection', 'workspaceSection'];
+      var sectionIds = ['loginSection', 'allProjectsSection', 'dashboardSection', 'workspaceSection', 'examScheduleSection'];
       sectionIds.forEach(function(id) {
         var el = document.getElementById(id);
         if (el) el.classList.add('hidden');
@@ -422,6 +422,19 @@
       showSpecificSection('loginSection');
     }
 
+    function openExamScheduleSection() {
+      hideAlert();
+      var el = document.getElementById('examScheduleSection');
+      if (!el) {
+        showAlert('ไม่พบหน้าต่าง ExamSchedule.html กรุณาตรวจสอบว่าอัปโหลดไฟล์ ExamSchedule.html เรียบร้อยแล้ว', 'danger');
+        return;
+      }
+      showSpecificSection('examScheduleSection');
+      if (typeof openExamScheduleView === 'function') {
+        openExamScheduleView();
+      }
+    }
+
     function handleLogout() {
       currentStudent = null;
       currentGroup = null;
@@ -478,8 +491,12 @@
         เข้าสู่ระบบ
       </button>
 
-      <button type="button" id="viewAllBtn" class="btn btn-outline-primary w-100 btn-lg-ipad" onclick="openAllProjectsSection()">
+      <button type="button" id="viewAllBtn" class="btn btn-outline-primary w-100 btn-lg-ipad mb-3" onclick="openAllProjectsSection()">
         📋 โครงงานอาชีพ ทั้งหมด
+      </button>
+
+      <button type="button" id="examScheduleEntryBtn" class="btn btn-outline-success w-100 btn-lg-ipad" onclick="openExamScheduleSection()">
+        📅 นัดสอบเค้าโครง (นอกเวลา)
       </button>
     </div>
 
@@ -599,8 +616,12 @@
           </div>
         </div>
 
-        <button type="button" id="startWorkBtn" class="btn btn-success w-100 btn-lg-ipad shadow-sm" onclick="handleStartProject()">
+        <button type="button" id="startWorkBtn" class="btn btn-success w-100 btn-lg-ipad shadow-sm mb-3" onclick="handleStartProject()">
           🚀 เริ่มดำเนินการ
+        </button>
+
+        <button type="button" id="dashExamScheduleBtn" class="btn btn-outline-success w-100 btn-lg-ipad" onclick="openExamScheduleSection()">
+          📅 นัดสอบเค้าโครง (นอกเวลา)
         </button>
       </div>
     </div>
@@ -608,6 +629,7 @@
     <!-- จุดติดตั้งไฟล์ย่อยอัตโนมัติ (Workspace.html และ Teacher.html + ExportGrade + SystemConfig) -->
     <div id="workspaceMountPoint"></div>
     <div id="teacherMountPoint"></div>
+    <div id="examScheduleMountPoint"></div>
 
   </div>
 </div>
