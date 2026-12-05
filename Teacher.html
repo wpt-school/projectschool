@@ -176,6 +176,24 @@
   }
   .rubric-level-btn.selected-1 .rubric-lvl-head { color: #b02a37; }
 
+  .rubric-level-btn.selected-0 {
+    border-color: #64748b;
+    background: #f1f5f9;
+    box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.2);
+  }
+  .rubric-level-btn.selected-0 .rubric-lvl-head { color: #334155; }
+
+  .rubric-level-btn.selected-pass1 {
+    border-color: #198754;
+    background: #e8f5e9;
+    box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.2);
+  }
+  .rubric-level-btn.selected-pass1 .rubric-lvl-head { color: #146c43; }
+
+  .rubric-level-btn.rubric-compact-btn {
+    min-height: 78px;
+  }
+
   .rubric-score-filled-flash {
     background-color: #e8f5e9 !important;
     border-color: #198754 !important;
@@ -828,9 +846,563 @@
     }
   }
 
+  // ==========================================================
+  // เกณฑ์แบบประเมินครั้งที่ 5: การดำเนินการตามโครงงาน (ทำตัวอย่างชิ้นงาน) เต็ม 5 คะแนน
+  // - หัวข้อกลางๆ ใช้ได้ทั้งโครงงานประเภทบริโภค อุปโภค และสิ่งประดิษฐ์ (ไม่มีเกณฑ์ผ่าน/ไม่ผ่าน)
+  // ==========================================================
+  var OPERATION_RUBRIC_5_ITEMS = [
+    {
+      id: 1,
+      title: '1. ความพร้อมของวัสดุ/วัตถุดิบ อุปกรณ์ และการเตรียมงาน',
+      maxScore: 1,
+      levels: [
+        { score: 1, label: 'ครบถ้วน / พร้อมปฏิบัติ', desc: 'จัดเตรียมวัสดุ วัตถุดิบ และอุปกรณ์ครบถ้วน เหมาะสม สะอาด ปลอดภัย พร้อมสาธิตการทำงานจริง' },
+        { score: 0, label: 'ควรปรับปรุง / ยังไม่พร้อม', desc: 'เตรียมวัสดุ วัตถุดิบ หรืออุปกรณ์ไม่ครบถ้วน ขาดความเรียบร้อย หรือไม่พร้อมลงมือสาธิต' }
+      ]
+    },
+    {
+      id: 2,
+      title: '2. ทักษะและขั้นตอนการลงมือปฏิบัติจริง',
+      maxScore: 1,
+      levels: [
+        { score: 1, label: 'ถูกต้อง / คล่องแคล่ว', desc: 'ปฏิบัติงานได้ถูกต้องตามลำดับขั้นตอนที่ออกแบบไว้ คล่องแคล่ว ควบคุมกระบวนการผลิต/ประกอบได้ดี' },
+        { score: 0, label: 'ควรปรับปรุง', desc: 'ข้ามขั้นตอนสำคัญ ปฏิบัติงานติดขัดมาก หรือไม่สอดคล้องกับวิธีการที่กลุ่มวางแผนไว้' }
+      ]
+    },
+    {
+      id: 3,
+      title: '3. ความสมบูรณ์และคุณภาพของตัวอย่างชิ้นงาน',
+      maxScore: 1,
+      levels: [
+        { score: 1, label: 'สมบูรณ์ / ใช้งานได้จริง', desc: 'ตัวอย่างชิ้นงานสำเร็จเรียบร้อย สามารถบริโภค ใช้งาน หรือทดสอบได้จริง มีความประณีตเหมาะสม' },
+        { score: 0, label: 'ควรปรับปรุง', desc: 'ตัวอย่างชิ้นงานยังไม่เสร็จสมบูรณ์ หรือยังไม่สามารถบริโภค ใช้งาน หรือทดสอบตามวัตถุประสงค์ได้' }
+      ]
+    },
+    {
+      id: 4,
+      title: '4. การมีส่วนร่วมและการแบ่งหน้าที่ของสมาชิกในกลุ่ม',
+      maxScore: 1,
+      levels: [
+        { score: 1, label: 'ร่วมมือกันดี', desc: 'สมาชิกมีส่วนร่วมในการลงมือปฏิบัติ แบ่งหน้าที่กันอย่างเป็นระบบ และรับผิดชอบงานร่วมกันชัดเจน' },
+        { score: 0, label: 'ควรปรับปรุง', desc: 'ลงมือทำเพียงบางคน ขาดการแบ่งหน้าที่ หรือสมาชิกส่วนใหญ่ไม่มีส่วนร่วมในการสาธิต' }
+      ]
+    },
+    {
+      id: 5,
+      title: '5. การอธิบายกระบวนการและการแก้ปัญหาเฉพาะหน้า',
+      maxScore: 1,
+      levels: [
+        { score: 1, label: 'อธิบายได้ชัดเจน', desc: 'อธิบายขั้นตอน จุดสำคัญ เคล็ดลับ หรือวิธีแก้ปัญหาที่เกิดขึ้นระหว่างลงมือทำได้อย่างมีเหตุผล' },
+        { score: 0, label: 'ควรปรับปรุง', desc: 'ไม่สามารถอธิบายขั้นตอนการทำงาน จุดสำคัญ หรือแนวทางการแก้ปัญหาที่เกิดขึ้นได้' }
+      ]
+    }
+  ];
+
+  // ==========================================================
+  // เกณฑ์แบบประเมินครั้งที่ 6: การดำเนินการอภิปรายโครงงาน (นิทรรศการ / ตลาดนัดโครงงานอาชีพ) เต็ม 15 คะแนน
+  // - 5 หัวข้อ × 3 คะแนน (ระดับ 3 ดีมาก / 2 ดี / 1 พอใช้ / 0 ต้องปรับปรุง) ไม่มีเกณฑ์ผ่าน/ไม่ผ่าน
+  // ==========================================================
+  var EXHIBITION_RUBRIC_6_ITEMS = [
+    {
+      id: 1,
+      title: '1. การจัดตกแต่งบูธ/พื้นที่แสดงผลงานและบรรยากาศร้านค้า',
+      maxScore: 3,
+      levels: [
+        { score: 3, label: 'ดีมาก', desc: 'ตกแต่งบูธสวยงาม เป็นระเบียบ สะดุดตา จัดวางชิ้นงาน ป้ายชื่อโครงงาน และสื่อประชาสัมพันธ์ได้น่าสนใจมาก' },
+        { score: 2, label: 'ดี', desc: 'จัดพื้นที่และป้ายแสดงผลงานเรียบร้อย เหมาะสม ดูน่าเชื่อถือ แต่อาจยังขาดลูกเล่นดึงดูดความสนใจ' },
+        { score: 1, label: 'พอใช้', desc: 'จัดวางผลงานแบบเรียบง่าย ไม่ค่อยเป็นระเบียบ สื่อประชาสัมพันธ์หรือป้ายประกอบมีน้อย' },
+        { score: 0, label: 'ต้องปรับปรุง', desc: 'ไม่ได้จัดตกแต่งพื้นที่/บูธแสดงผลงาน หรือวางสิ่งของไม่เรียบร้อยเลย' }
+      ]
+    },
+    {
+      id: 2,
+      title: '2. คุณภาพชิ้นงาน/สินค้า บรรจุภัณฑ์ และการตั้งราคาจำหน่าย',
+      maxScore: 3,
+      levels: [
+        { score: 3, label: 'ดีมาก', desc: 'สินค้า/ชิ้นงานคุณภาพดี สะอาด ปลอดภัย บรรจุภัณฑ์สวยงามเหมาะสม ติดป้ายราคาชัดเจนและคุ้มค่าสมเหตุสมผล' },
+        { score: 2, label: 'ดี', desc: 'สินค้า/ชิ้นงานมีคุณภาพดี บรรจุภัณฑ์เรียบร้อย ติดราคาชัดเจน แต่อาจปรับปรุงรายละเอียดเล็กน้อยให้โดดเด่นขึ้น' },
+        { score: 1, label: 'พอใช้', desc: 'สินค้าพอใช้ได้ บรรจุภัณฑ์ยังไม่เรียบร้อยหรือยังไม่ติดป้ายราคาชัดเจน' },
+        { score: 0, label: 'ต้องปรับปรุง', desc: 'ไม่มีชิ้นงาน/สินค้ามาจัดแสดงหรือจำหน่าย หรือคุณภาพไม่พร้อมสำหรับการนำเสนอ' }
+      ]
+    },
+    {
+      id: 3,
+      title: '3. การนำเสนอ อภิปรายผลงาน และการสื่อสารกับผู้เข้าชม',
+      maxScore: 3,
+      levels: [
+        { score: 3, label: 'ดีมาก', desc: 'อธิบายที่มา กระบวนการผลิต ต้นทุน-กำไร และจุดเด่นโครงงานได้อย่างมั่นใจ ชัดเจน ตอบคำถามผู้เข้าชม/กรรมการได้ดีเยี่ยม' },
+        { score: 2, label: 'ดี', desc: 'นำเสนอและอภิปรายผลงานได้เข้าใจง่าย ตอบคำถามหลักๆ ได้เป็นส่วนใหญ่ แต่อาจยังไม่คล่องแคล่วในบางประเด็น' },
+        { score: 1, label: 'พอใช้', desc: 'อธิบายได้เพียงสั้นๆ พูดติดขัด หรือยังไม่สามารถตอบคำถามเชิงรายละเอียดของโครงงานได้' },
+        { score: 0, label: 'ต้องปรับปรุง', desc: 'ไม่สามารถอภิปรายหรืออธิบายรายละเอียดโครงงานของกลุ่มให้ผู้เข้าชมเข้าใจได้' }
+      ]
+    },
+    {
+      id: 4,
+      title: '4. ทักษะการขาย การให้บริการ และกลยุทธ์ส่งเสริมการตลาด',
+      maxScore: 3,
+      levels: [
+        { score: 3, label: 'ดีมาก', desc: 'ยิ้มแย้มมีมารยาท ชวนคุยและแนะนำสินค้าอย่างสร้างสรรค์ มีโปรโมชัน/จุดขายดึงดูดลูกค้า จัดการซื้อขายได้คล่องแคล่ว' },
+        { score: 2, label: 'ดี', desc: 'ให้บริการสุภาพ แนะนำสินค้าและจัดการการซื้อขายได้เรียบร้อย มีความพยายามดึงดูดผู้เข้าชม' },
+        { score: 1, label: 'พอใช้', desc: 'รอให้ลูกค้าเข้ามาถามเอง ไม่ค่อยเชิญชวนหรือแนะนำจุดเด่นสินค้า จัดการการขายค่อนข้างช้า' },
+        { score: 0, label: 'ต้องปรับปรุง', desc: 'ขาดความกระตือรือร้นในการให้บริการ ไม่โต้ตอบกับผู้เข้าชม หรือไม่ปฏิบัติหน้าที่ประจำร้าน' }
+      ]
+    },
+    {
+      id: 5,
+      title: '5. การทำงานเป็นทีม การบริหารจัดการ และการดูแลความสะอาด',
+      maxScore: 3,
+      levels: [
+        { score: 3, label: 'ดีมาก', desc: 'สมาชิกแบ่งหน้าที่ประจำบูธชัดเจน ตรงต่อเวลา จดบันทึกรายรับ-รายจ่าย/ยอดขายเป็นระบบ และเก็บความสะอาดพื้นที่เรียบร้อยมาก' },
+        { score: 2, label: 'ดี', desc: 'สมาชิกช่วยกันทำงานได้ดี มีการดูแลความสะอาดและความเรียบร้อยของบูธตลอดกิจกรรม' },
+        { score: 1, label: 'พอใช้', desc: 'แบ่งหน้าที่ไม่ทั่วถึง มีสมาชิกบางคนไม่ค่อยช่วยงาน หรือการเก็บพื้นที่ยังไม่เรียบร้อยนัก' },
+        { score: 0, label: 'ต้องปรับปรุง', desc: 'ขาดการบริหารจัดการกลุ่ม มาสาย/ทิ้งบูธ หรือไม่ดูแลความสะอาดพื้นที่หลังจบกิจกรรม' }
+      ]
+    }
+  ];
+
+  var activeExtraRubricType = null; // 5 หรือ 6
+  var activeExtraRubricGroupId = null;
+  var activeExtraRubricSelections = {};
+
+  function getExtraRubricMeta_(assessmentNum) {
+    if (Number(assessmentNum) === 5) {
+      return {
+        num: 5,
+        maxTotal: 5,
+        items: OPERATION_RUBRIC_5_ITEMS,
+        storagePrefix: 'ng30202_operation_rubric5_',
+        inputPrefix: 'mScore5_',
+        summaryPrefix: 'rubric5Summary_',
+        headerTitle: '🛠️ แบบประเมินการดำเนินการตามโครงงาน / สาธิตทำตัวอย่างชิ้นงาน (ครั้งที่ 5 - เต็ม 5 คะแนน)',
+        headerBg: 'linear-gradient(135deg, #0f766e, #15803d)',
+        borderColor: '#0f766e',
+        infoTip: '💡 ประเมินจากการที่นักเรียนลงมือทำตัวอย่างชิ้นงานจริง (ใช้ได้ทั้งโครงงานบริโภค อุปโภค และสิ่งประดิษฐ์) แตะเลือกคะแนนให้ครบ <strong>5 หัวข้อ</strong> — <em>ไม่มีเกณฑ์คะแนนขั้นต่ำผ่าน/ไม่ผ่าน</em>',
+        shortLabel: 'ครั้งที่ 5 (ทำตัวอย่างชิ้นงาน)',
+        colClass: 'col-12 col-sm-6'
+      };
+    }
+    return {
+      num: 6,
+      maxTotal: 15,
+      items: EXHIBITION_RUBRIC_6_ITEMS,
+      storagePrefix: 'ng30202_exhibition_rubric6_',
+      inputPrefix: 'mScore6_',
+      summaryPrefix: 'rubric6Summary_',
+      headerTitle: '🎪 แบบประเมินนิทรรศการ / ตลาดนัดโครงงานอาชีพ (ครั้งที่ 6 - เต็ม 15 คะแนน)',
+      headerBg: 'linear-gradient(135deg, #b45309, #d97706)',
+      borderColor: '#b45309',
+      infoTip: '💡 ประเมินจากการจัดนิทรรศการและตลาดนัดโครงงานอาชีพ แตะเลือกระดับคะแนน (0–3 คะแนน) ให้ครบ <strong>5 หัวข้อ</strong> — <em>ไม่มีเกณฑ์คะแนนขั้นต่ำผ่าน/ไม่ผ่าน</em>',
+      shortLabel: 'ครั้งที่ 6 (นิทรรศการ/ตลาดนัด)',
+      colClass: 'col-12 col-sm-6 col-lg-3'
+    };
+  }
+
+  function loadSavedExtraRubric_(assessmentNum, groupId) {
+    var meta = getExtraRubricMeta_(assessmentNum);
+    try {
+      var raw = localStorage.getItem(meta.storagePrefix + String(groupId || '').trim());
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveExtraRubric_(assessmentNum, groupId, selectionsObj, totalScore) {
+    var meta = getExtraRubricMeta_(assessmentNum);
+    try {
+      var record = {
+        selections: selectionsObj,
+        total: totalScore,
+        updatedAt: new Date().getTime()
+      };
+      localStorage.setItem(meta.storagePrefix + String(groupId || '').trim(), JSON.stringify(record));
+    } catch (e) {}
+  }
+
+  function buildExtraRubricSummaryBadgeHtml_(assessmentNum, groupId) {
+    var meta = getExtraRubricMeta_(assessmentNum);
+    var saved = loadSavedExtraRubric_(assessmentNum, groupId);
+    if (!saved || !saved.selections) return '';
+    var parts = [];
+    for (var i = 0; i < meta.items.length; i++) {
+      var id = meta.items[i].id;
+      if (saved.selections[id] === undefined) return '';
+      parts.push('ข้อ' + id + '(' + saved.selections[id] + ')');
+    }
+    var total = Number(saved.total) || 0;
+    return '<div class="mt-2 p-2 rounded bg-light border small">' +
+      '<div class="fw-semibold text-dark">📊 ผลประเมินล่าสุด: ' + parts.join(' + ') + ' = <span class="text-primary fw-bold">' + total + '/' + meta.maxTotal + ' คะแนน</span></div>' +
+    '</div>';
+  }
+
+  function getExtraRubricSelectedClass_(assessmentNum, scoreVal) {
+    var s = Number(scoreVal);
+    if (Number(assessmentNum) === 5) {
+      return (s >= 1) ? 'selected-pass1' : 'selected-0';
+    }
+    if (s === 3) return 'selected-4';
+    if (s === 2) return 'selected-3';
+    if (s === 1) return 'selected-2';
+    return 'selected-0';
+  }
+
+  function getExtraRubricBadgeClass_(assessmentNum, scoreVal) {
+    var s = Number(scoreVal);
+    if (Number(assessmentNum) === 5) {
+      return (s >= 1) ? 'bg-success' : 'bg-secondary';
+    }
+    if (s === 3) return 'bg-success';
+    if (s === 2) return 'bg-primary';
+    if (s === 1) return 'bg-warning text-dark';
+    return 'bg-secondary';
+  }
+
+  function openExtraRubricModal(assessmentNum, groupId) {
+    var meta = getExtraRubricMeta_(assessmentNum);
+    var group = window.__teacherAllGroupsMap[groupId] || window.__teacherGroupsMap[groupId] || {
+      groupId: groupId, groupName: groupId, projectTitle: '-', members: [], scores: {}
+    };
+
+    closeExtraRubricModal();
+    activeExtraRubricType = meta.num;
+    activeExtraRubricGroupId = groupId;
+    activeExtraRubricSelections = {};
+
+    var saved = loadSavedExtraRubric_(meta.num, groupId);
+    if (saved && saved.selections) {
+      meta.items.forEach(function(item) {
+        var val = saved.selections[item.id];
+        if (val !== undefined && val !== null && Number(val) >= 0 && Number(val) <= item.maxScore) {
+          activeExtraRubricSelections[item.id] = Number(val);
+        }
+      });
+    }
+
+    var memberText = (group.members || []).map(function(m, idx) {
+      return (idx + 1) + '. ' + (m.fullName || '-') + ' (ห้อง ' + (m.room || '-') + ' เลขที่ ' + (m.number || '-') + ')';
+    }).join(' | ');
+
+    var currentSavedScore = (meta.num === 5)
+      ? (group.scores ? group.scores.score5 : '')
+      : (group.scores ? group.scores.score6 : '');
+    var hasSavedScore = (currentSavedScore !== '' && currentSavedScore !== undefined && currentSavedScore !== null);
+
+    var criteriaCardsHtml = meta.items.map(function(item) {
+      var levelsHtml = item.levels.map(function(lv) {
+        var isSel = activeExtraRubricSelections[item.id] === lv.score;
+        var selClass = isSel ? (' ' + getExtraRubricSelectedClass_(meta.num, lv.score)) : '';
+        var compactCls = (meta.num === 5) ? ' rubric-compact-btn' : '';
+        return '<div class="' + meta.colClass + '">' +
+          '<button type="button" id="extraRubricBtn_' + item.id + '_' + lv.score + '" class="rubric-level-btn' + compactCls + selClass + '" ' +
+          'onclick="selectExtraRubricLevel(' + item.id + ', ' + lv.score + ')">' +
+            '<div class="rubric-lvl-head">' +
+              '<span>' + lv.score + ' คะแนน (' + lv.label + ')</span>' +
+              '<span class="rubric-check-icon">' + (isSel ? '✅' : '○') + '</span>' +
+            '</div>' +
+            '<div class="rubric-lvl-desc">' + safeRubricEscape_(lv.desc) + '</div>' +
+          '</button>' +
+        '</div>';
+      }).join('');
+
+      var curScore = activeExtraRubricSelections[item.id];
+      var badgeHtml = (curScore !== undefined)
+        ? '<span id="extraRubricItemBadge_' + item.id + '" class="badge ' + getExtraRubricBadgeClass_(meta.num, curScore) + ' fs-6 px-3 py-1">' + curScore + ' / ' + item.maxScore + ' คะแนน</span>'
+        : '<span id="extraRubricItemBadge_' + item.id + '" class="badge bg-secondary px-3 py-1">ยังไม่ได้เลือกคะแนน</span>';
+
+      return '<div id="extraRubricCriterionCard_' + item.id + '" class="rubric-criterion-card">' +
+        '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
+          '<div class="fw-bold text-dark fs-6">' + safeRubricEscape_(item.title) + ' <span class="text-muted small fw-normal">(' + item.maxScore + ' คะแนน)</span></div>' +
+          badgeHtml +
+        '</div>' +
+        '<div class="row g-2">' + levelsHtml + '</div>' +
+      '</div>';
+    }).join('');
+
+    var modalEl = document.createElement('div');
+    modalEl.id = 'extraRubricModalBackdrop';
+    modalEl.className = 'rubric-modal-backdrop';
+    modalEl.onclick = function(ev) {
+      if (ev.target === modalEl) closeExtraRubricModal();
+    };
+
+    modalEl.innerHTML =
+      '<div class="rubric-modal-dialog" style="border-color:' + meta.borderColor + ';" role="dialog" aria-modal="true" aria-labelledby="extraRubricModalTitle">' +
+        '<div class="rubric-modal-header" style="background:' + meta.headerBg + ';">' +
+          '<div class="d-flex justify-content-between align-items-start gap-2">' +
+            '<div>' +
+              '<h5 id="extraRubricModalTitle" class="fw-bold m-0">' + meta.headerTitle + '</h5>' +
+              '<div class="mt-1 small"><strong>กลุ่ม:</strong> ' + safeRubricEscape_(group.groupName) + ' (' + safeRubricEscape_(group.groupId) + ') | <strong>โครงงาน:</strong> ' + safeRubricEscape_(group.projectTitle || '(ยังไม่ระบุ)') + '</div>' +
+              '<div class="small text-warning mt-1"><strong>สมาชิก:</strong> ' + safeRubricEscape_(memberText || '-') + '</div>' +
+              (hasSavedScore
+                ? '<div class="mt-1"><span class="badge bg-light text-success fw-bold">✅ คะแนนในระบบปัจจุบัน: ' + safeRubricEscape_(currentSavedScore) + ' / ' + meta.maxTotal + ' คะแนน</span></div>'
+                : '<div class="mt-1"><span class="badge bg-warning text-dark">⏳ ยังไม่ได้บันทึกคะแนน' + meta.shortLabel + 'ลงระบบ</span></div>') +
+            '</div>' +
+            '<button type="button" class="btn btn-light btn-sm fw-bold px-3" onclick="closeExtraRubricModal()">✕ ปิด</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="rubric-modal-body">' +
+          '<div id="extraRubricModalInlineAlert" class="alert alert-danger py-2 px-3 small fw-bold hidden mb-3"></div>' +
+          '<div class="alert alert-info py-2 px-3 small mb-3">' + meta.infoTip + '</div>' +
+          criteriaCardsHtml +
+        '</div>' +
+        '<div class="rubric-modal-footer">' +
+          '<div class="d-flex justify-content-between align-items-center flex-wrap gap-3">' +
+            '<div class="d-flex align-items-center flex-wrap gap-2">' +
+              '<span class="fw-bold fs-5 text-dark">คะแนนรวม: <span id="extraRubricLiveTotal" class="text-primary">0</span> / ' + meta.maxTotal + ' คะแนน</span>' +
+              '<span id="extraRubricLiveCountBadge" class="badge bg-secondary">เลือกแล้ว 0 / ' + meta.items.length + ' หัวข้อ</span>' +
+            '</div>' +
+            '<div class="d-flex gap-2 flex-wrap">' +
+              '<button type="button" class="btn btn-outline-secondary btn-touch" onclick="resetExtraRubricSelections()">🔄 ล้างคะแนน</button>' +
+              '<button type="button" class="btn btn-outline-danger btn-touch" onclick="closeExtraRubricModal()">ยกเลิก</button>' +
+              '<button type="button" id="btnFillExtraRubric" class="btn btn-outline-primary btn-touch fw-bold" onclick="submitExtraRubricScore(false)">📥 เติมลงช่องครั้งที่ ' + meta.num + '</button>' +
+              '<button type="button" id="btnSubmitExtraRubric" class="btn btn-success btn-touch px-4 fw-bold shadow-sm" onclick="submitExtraRubricScore(true)">💾 ยืนยันและบันทึกลงระบบทันที</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(modalEl);
+    document.body.style.overflow = 'hidden';
+    window.isRubricModalOpen = true;
+    updateExtraRubricSummaryLive_();
+  }
+
+  function closeExtraRubricModal() {
+    var existing = document.getElementById('extraRubricModalBackdrop');
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
+    }
+    if (!document.getElementById('proposalRubricModalBackdrop')) {
+      document.body.style.overflow = '';
+      window.isRubricModalOpen = false;
+    }
+    activeExtraRubricType = null;
+    activeExtraRubricGroupId = null;
+    activeExtraRubricSelections = {};
+  }
+
+  function selectExtraRubricLevel(criterionId, scoreVal) {
+    if (!activeExtraRubricType) return;
+    var meta = getExtraRubricMeta_(activeExtraRubricType);
+    var itemObj = meta.items.find(function(it) { return it.id === criterionId; });
+    if (!itemObj) return;
+
+    activeExtraRubricSelections[criterionId] = Number(scoreVal);
+
+    itemObj.levels.forEach(function(lv) {
+      var btn = document.getElementById('extraRubricBtn_' + criterionId + '_' + lv.score);
+      if (!btn) return;
+      btn.classList.remove('selected-0', 'selected-1', 'selected-2', 'selected-3', 'selected-4', 'selected-pass1');
+      var iconEl = btn.querySelector('.rubric-check-icon');
+      if (lv.score === Number(scoreVal)) {
+        btn.classList.add(getExtraRubricSelectedClass_(meta.num, lv.score));
+        if (iconEl) iconEl.innerText = '✅';
+      } else {
+        if (iconEl) iconEl.innerText = '○';
+      }
+    });
+
+    var card = document.getElementById('extraRubricCriterionCard_' + criterionId);
+    if (card) card.classList.remove('rubric-missing');
+
+    var badge = document.getElementById('extraRubricItemBadge_' + criterionId);
+    if (badge) {
+      badge.className = 'badge fs-6 px-3 py-1 ' + getExtraRubricBadgeClass_(meta.num, scoreVal);
+      badge.innerText = scoreVal + ' / ' + itemObj.maxScore + ' คะแนน';
+    }
+
+    var inlineAlert = document.getElementById('extraRubricModalInlineAlert');
+    if (inlineAlert) inlineAlert.classList.add('hidden');
+
+    updateExtraRubricSummaryLive_();
+  }
+
+  function resetExtraRubricSelections() {
+    if (!activeExtraRubricType) return;
+    var meta = getExtraRubricMeta_(activeExtraRubricType);
+    activeExtraRubricSelections = {};
+
+    meta.items.forEach(function(item) {
+      var card = document.getElementById('extraRubricCriterionCard_' + item.id);
+      if (card) card.classList.remove('rubric-missing');
+      var badge = document.getElementById('extraRubricItemBadge_' + item.id);
+      if (badge) {
+        badge.className = 'badge bg-secondary px-3 py-1';
+        badge.innerText = 'ยังไม่ได้เลือกคะแนน';
+      }
+      item.levels.forEach(function(lv) {
+        var btn = document.getElementById('extraRubricBtn_' + item.id + '_' + lv.score);
+        if (!btn) return;
+        btn.classList.remove('selected-0', 'selected-1', 'selected-2', 'selected-3', 'selected-4', 'selected-pass1');
+        var iconEl = btn.querySelector('.rubric-check-icon');
+        if (iconEl) iconEl.innerText = '○';
+      });
+    });
+
+    var inlineAlert = document.getElementById('extraRubricModalInlineAlert');
+    if (inlineAlert) inlineAlert.classList.add('hidden');
+    updateExtraRubricSummaryLive_();
+  }
+
+  function updateExtraRubricSummaryLive_() {
+    if (!activeExtraRubricType) return;
+    var meta = getExtraRubricMeta_(activeExtraRubricType);
+    var count = 0;
+    var total = 0;
+
+    meta.items.forEach(function(item) {
+      if (activeExtraRubricSelections[item.id] !== undefined) {
+        count++;
+        total += Number(activeExtraRubricSelections[item.id]) || 0;
+      }
+    });
+
+    var totalEl = document.getElementById('extraRubricLiveTotal');
+    if (totalEl) totalEl.innerText = total;
+
+    var countBadge = document.getElementById('extraRubricLiveCountBadge');
+    if (countBadge) {
+      countBadge.className = 'badge ' + (count === meta.items.length ? 'bg-success' : 'bg-secondary');
+      countBadge.innerText = 'เลือกแล้ว ' + count + ' / ' + meta.items.length + ' หัวข้อ';
+    }
+
+    var submitBtn = document.getElementById('btnSubmitExtraRubric');
+    if (submitBtn) {
+      if (count === meta.items.length) {
+        submitBtn.className = 'btn btn-success btn-touch px-4 fw-bold shadow-sm';
+        submitBtn.innerText = '💾 ยืนยันและบันทึกลงระบบทันที (' + total + ' / ' + meta.maxTotal + ')';
+      } else {
+        submitBtn.className = 'btn btn-primary btn-touch px-4 fw-bold';
+        submitBtn.innerText = '💾 ยืนยันและบันทึกทันที (เลือกแล้ว ' + count + '/' + meta.items.length + ')';
+      }
+    }
+  }
+
+  function submitExtraRubricScore(saveImmediately) {
+    if (!activeExtraRubricType || !activeExtraRubricGroupId) return;
+    var meta = getExtraRubricMeta_(activeExtraRubricType);
+
+    var missingIds = [];
+    var totalScore = 0;
+    meta.items.forEach(function(item) {
+      var card = document.getElementById('extraRubricCriterionCard_' + item.id);
+      if (activeExtraRubricSelections[item.id] === undefined) {
+        missingIds.push(item.id);
+        if (card) card.classList.add('rubric-missing');
+      } else {
+        if (card) card.classList.remove('rubric-missing');
+        totalScore += Number(activeExtraRubricSelections[item.id]) || 0;
+      }
+    });
+
+    if (missingIds.length > 0) {
+      var inlineAlert = document.getElementById('extraRubricModalInlineAlert');
+      if (inlineAlert) {
+        inlineAlert.innerText = '⚠️ กรุณาให้คะแนนให้ครบทั้ง ' + meta.items.length + ' หัวข้อก่อนกดส่งคะแนน (ยังขาดหัวข้อที่: ' + missingIds.join(', ') + ')';
+        inlineAlert.classList.remove('hidden');
+      }
+      var firstMissing = document.getElementById('extraRubricCriterionCard_' + missingIds[0]);
+      if (firstMissing) firstMissing.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    var targetGroupId = activeExtraRubricGroupId;
+    var groupObj = window.__teacherAllGroupsMap[targetGroupId] || window.__teacherGroupsMap[targetGroupId];
+    var groupName = groupObj ? groupObj.groupName : targetGroupId;
+
+    saveExtraRubric_(meta.num, targetGroupId, Object.assign({}, activeExtraRubricSelections), totalScore);
+
+    var scoreInput = document.getElementById(meta.inputPrefix + targetGroupId);
+    if (scoreInput) {
+      scoreInput.value = totalScore;
+      scoreInput.setAttribute('data-ai-unsaved', 'true');
+      scoreInput.classList.add('rubric-score-filled-flash');
+      scoreInput.dispatchEvent(new Event('input', { bubbles: true }));
+      scoreInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    var summaryBox = document.getElementById(meta.summaryPrefix + targetGroupId);
+    if (summaryBox) {
+      summaryBox.innerHTML = buildExtraRubricSummaryBadgeHtml_(meta.num, targetGroupId);
+    }
+
+    if (saveImmediately === true) {
+      var el4 = document.getElementById('mScore4_' + targetGroupId);
+      var el5 = document.getElementById('mScore5_' + targetGroupId);
+      var el6 = document.getElementById('mScore6_' + targetGroupId);
+      var s4Val = el4 ? el4.value : ((groupObj && groupObj.scores && groupObj.scores.score4 !== '' && groupObj.scores.score4 !== undefined) ? groupObj.scores.score4 : '');
+      var s5Val = (meta.num === 5) ? totalScore : (el5 ? el5.value : ((groupObj && groupObj.scores && groupObj.scores.score5 !== '' && groupObj.scores.score5 !== undefined) ? groupObj.scores.score5 : ''));
+      var s6Val = (meta.num === 6) ? totalScore : (el6 ? el6.value : ((groupObj && groupObj.scores && groupObj.scores.score6 !== '' && groupObj.scores.score6 !== undefined) ? groupObj.scores.score6 : ''));
+
+      var btnSave = document.getElementById('btnSubmitExtraRubric');
+      var btnFill = document.getElementById('btnFillExtraRubric');
+      if (btnSave) {
+        btnSave.disabled = true;
+        btnSave.innerText = '⏳ กำลังบันทึกคะแนนลงระบบ...';
+      }
+      if (btnFill) btnFill.disabled = true;
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            if (scoreInput) {
+              scoreInput.removeAttribute('data-ai-unsaved');
+              scoreInput.classList.remove('rubric-score-filled-flash');
+            }
+            closeExtraRubricModal();
+            if (res.dashboard) {
+              renderTeacherData(res.dashboard, true);
+            }
+            showTeacherAlert(
+              '✅ บันทึกคะแนน' + meta.shortLabel + ' ของกลุ่ม "' + groupName + '" = ' + totalScore + ' / ' + meta.maxTotal + ' คะแนน ลงระบบเรียบร้อยแล้ว!',
+              'success'
+            );
+          } else {
+            if (btnSave) {
+              btnSave.disabled = false;
+              btnSave.innerText = '💾 ยืนยันและบันทึกลงระบบทันที (' + totalScore + ' / ' + meta.maxTotal + ')';
+            }
+            if (btnFill) btnFill.disabled = false;
+            var errBox = document.getElementById('extraRubricModalInlineAlert');
+            if (errBox) {
+              errBox.innerText = '❌ บันทึกลงระบบไม่สำเร็จ: ' + ((res && res.message) ? res.message : 'ไม่ทราบสาเหตุ');
+              errBox.classList.remove('hidden');
+            }
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (btnSave) {
+            btnSave.disabled = false;
+            btnSave.innerText = '💾 ยืนยันและบันทึกลงระบบทันที (' + totalScore + ' / ' + meta.maxTotal + ')';
+          }
+          if (btnFill) btnFill.disabled = false;
+          var errBox = document.getElementById('extraRubricModalInlineAlert');
+          if (errBox) {
+            errBox.innerText = '❌ เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + (err.message || err);
+            errBox.classList.remove('hidden');
+          }
+        })
+        .saveTeacherManualScores(targetGroupId, groupName, s4Val, s5Val, s6Val);
+      return;
+    }
+
+    closeExtraRubricModal();
+    showTeacherAlert(
+      '✅ เติมคะแนน' + meta.shortLabel + ' ของกลุ่ม "' + groupName + '" = ' + totalScore + ' / ' + meta.maxTotal + ' คะแนน เรียบร้อยแล้ว! (กรุณากดปุ่ม "💾 บันทึกคะแนนครั้งที่ 4, 5 และ 6" เพื่อบันทึกลงระบบ)',
+      'success'
+    );
+    if (scoreInput) {
+      toggleGroupReviewCard(targetGroupId, true);
+      scoreInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
   document.addEventListener('keydown', function(ev) {
     if (ev.key === 'Escape' && window.isRubricModalOpen) {
-      closeProposalRubricModal();
+      if (document.getElementById('extraRubricModalBackdrop')) closeExtraRubricModal();
+      if (document.getElementById('proposalRubricModalBackdrop')) closeProposalRubricModal();
     }
   });
 
@@ -849,6 +1421,7 @@
 
   function destroyTeacherView() {
     closeProposalRubricModal();
+    closeExtraRubricModal();
     var mount = document.getElementById('teacherActiveMount');
     if (mount) {
       mount.innerHTML = '';
@@ -1515,6 +2088,8 @@
       var aiFb = sc.aiFeedback || {};
       var memberNames = (g.members || []).map(function(m, idx) { return (idx + 1) + '. ' + m.fullName + ' (ห้อง ' + m.room + ' เลขที่ ' + m.number + ')'; }).join(' | ');
       var rubricSummaryHtml = buildRubricSummaryBadgeHtml_(g.groupId);
+      var rubric5SummaryHtml = buildExtraRubricSummaryBadgeHtml_(5, g.groupId);
+      var rubric6SummaryHtml = buildExtraRubricSummaryBadgeHtml_(6, g.groupId);
 
       var hasScore4 = (sc.score4 !== '' && sc.score4 !== undefined && sc.score4 !== null);
       var score4HeaderTag = hasScore4
@@ -1590,10 +2165,22 @@
                     '<input type="number" id="mScore4_' + g.groupId + '" class="form-control fw-bold" min="0" max="20" step="1" placeholder="คะแนนรวมจะเติมอัตโนมัติ (0 - 20)" value="' + (sc.score4 !== '' ? sc.score4 : '') + '">' +
                     '<div id="rubric4Summary_' + g.groupId + '">' + rubricSummaryHtml + '</div>' +
                   '</div>' +
-                  '<div class="mb-3"><label class="form-label fw-bold">การให้คะแนนครั้งที่ 5 การดำเนินการตามโครงงาน (เต็ม 5 คะแนน)</label>' +
-                  '<input type="number" id="mScore5_' + g.groupId + '" class="form-control" min="0" max="5" step="1" placeholder="กรอกคะแนน (0 - 5)" value="' + (sc.score5 !== '' ? sc.score5 : '') + '"></div>' +
-                  '<div class="mb-3"><label class="form-label fw-bold">การให้คะแนนครั้งที่ 6 การดำเนินการอภิปรายโครงงาน (เต็ม 15 คะแนน)</label>' +
-                  '<input type="number" id="mScore6_' + g.groupId + '" class="form-control" min="0" max="15" step="1" placeholder="กรอกคะแนน (0 - 15)" value="' + (sc.score6 !== '' ? sc.score6 : '') + '"></div>' +
+                  '<div class="mb-3 rubric-score4-wrap">' +
+                    '<label class="form-label fw-bold mb-2">การให้คะแนนครั้งที่ 5 การดำเนินการตามโครงงาน (เต็ม 5 คะแนน)</label>' +
+                    '<button type="button" class="btn btn-success btn-touch w-100 mb-2 fw-bold shadow-sm" onclick="openExtraRubricModal(5, \'' + g.groupId + '\')">' +
+                      '🛠️ แบบประเมินการทำตัวอย่างชิ้นงาน (5 หัวข้อ × 1 คะแนน)' +
+                    '</button>' +
+                    '<input type="number" id="mScore5_' + g.groupId + '" class="form-control fw-bold" min="0" max="5" step="1" placeholder="คะแนนรวมจะเติมอัตโนมัติ (0 - 5)" value="' + (sc.score5 !== '' ? sc.score5 : '') + '">' +
+                    '<div id="rubric5Summary_' + g.groupId + '">' + rubric5SummaryHtml + '</div>' +
+                  '</div>' +
+                  '<div class="mb-3 rubric-score4-wrap">' +
+                    '<label class="form-label fw-bold mb-2">การให้คะแนนครั้งที่ 6 การดำเนินการอภิปรายโครงงาน (เต็ม 15 คะแนน)</label>' +
+                    '<button type="button" class="btn btn-warning btn-touch w-100 mb-2 fw-bold text-dark shadow-sm" onclick="openExtraRubricModal(6, \'' + g.groupId + '\')">' +
+                      '🎪 แบบประเมินนิทรรศการ / ตลาดนัดโครงงาน (5 หัวข้อ × 3 ระดับ)' +
+                    '</button>' +
+                    '<input type="number" id="mScore6_' + g.groupId + '" class="form-control fw-bold" min="0" max="15" step="1" placeholder="คะแนนรวมจะเติมอัตโนมัติ (0 - 15)" value="' + (sc.score6 !== '' ? sc.score6 : '') + '">' +
+                    '<div id="rubric6Summary_' + g.groupId + '">' + rubric6SummaryHtml + '</div>' +
+                  '</div>' +
                 '</div>' +
                 '<button type="button" class="btn btn-warning btn-touch w-100 fw-bold mt-2" onclick="submitManualScores(\'' + g.groupId + '\', \'' + g.groupName + '\')">💾 บันทึกคะแนนครั้งที่ 4, 5 และ 6</button>' +
               '</div>' +
@@ -1643,17 +2230,21 @@
   function submitManualScores(groupId, groupName) {
     hideTeacherAlert();
     var el4 = document.getElementById('mScore4_' + groupId);
+    var el5 = document.getElementById('mScore5_' + groupId);
+    var el6 = document.getElementById('mScore6_' + groupId);
     var s4 = el4 ? el4.value : '';
-    var s5 = document.getElementById('mScore5_' + groupId).value;
-    var s6 = document.getElementById('mScore6_' + groupId).value;
+    var s5 = el5 ? el5.value : '';
+    var s6 = el6 ? el6.value : '';
 
     google.script.run.withSuccessHandler(function(res) {
       if (res.success) {
         delete window.__teacherPendingScore4[groupId];
-        if (el4) {
-          el4.removeAttribute('data-ai-unsaved');
-          el4.classList.remove('rubric-score-filled-flash');
-        }
+        [el4, el5, el6].forEach(function(el) {
+          if (el) {
+            el.removeAttribute('data-ai-unsaved');
+            el.classList.remove('rubric-score-filled-flash');
+          }
+        });
         showTeacherAlert(res.message, 'success');
         renderTeacherData(res.dashboard);
       } else {
@@ -1856,7 +2447,7 @@
           inp.value = state.inputValues[inputId];
           if (state.aiUnsavedInputs[inputId] !== undefined) {
             inp.setAttribute('data-ai-unsaved', 'true');
-            if (inputId.indexOf('mScore4_') === 0) {
+            if (inputId.indexOf('mScore4_') === 0 || inputId.indexOf('mScore5_') === 0 || inputId.indexOf('mScore6_') === 0) {
               inp.classList.add('rubric-score-filled-flash');
             }
           }
