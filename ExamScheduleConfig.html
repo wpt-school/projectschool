@@ -60,6 +60,13 @@
     border-radius: 12px;
     padding: 16px;
   }
+  .tce-meet-box {
+    background: #eef6ff;
+    border: 2px solid #93c5fd;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
 </style>
 
 <!-- เก็บหน้าต่างตั้งค่าไว้ใน <template> เพื่อไม่ให้แสดงในหน้านักเรียน 100% -->
@@ -82,6 +89,40 @@
 
     <div id="tcePanelBody" class="card-body">
       <div id="tceAlertBox" class="alert hidden mb-3" role="alert"></div>
+
+      <!-- กล่องตั้งค่าลิงก์ห้องสอบ Google Meet ประจำของครูผู้สอน -->
+      <div class="tce-meet-box">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <label for="tceOnlineMeetUrlInput" class="form-label fw-bold text-primary m-0">
+            🎥 ลิงก์ห้องสอบ Google Meet ประจำของครู (แสดงอัตโนมัติเมื่อนักเรียนเลือกสอบรูปแบบออนไลน์)
+          </label>
+          <span id="tceMeetStatusBadge" class="badge bg-secondary">ยังไม่ได้ตั้งค่าลิงก์</span>
+        </div>
+        <div class="row g-2 align-items-center">
+          <div class="col-12 col-lg-7">
+            <input
+              type="url"
+              id="tceOnlineMeetUrlInput"
+              class="form-control"
+              placeholder="วางลิงก์ห้อง Google Meet ประจำ เช่น https://meet.google.com/xxx-xxxx-xxx"
+              oninput="tceOnMeetUrlInputChange()"
+            >
+          </div>
+          <div class="col-6 col-lg-3">
+            <button type="button" id="tceSaveMeetBtn" class="btn btn-primary btn-touch w-100 fw-bold shadow-sm" onclick="tceSaveConfigToServer('meet')">
+              💾 บันทึกลิงก์ Meet
+            </button>
+          </div>
+          <div class="col-6 col-lg-2">
+            <button type="button" id="tceTestMeetBtn" class="btn btn-outline-primary btn-touch w-100 fw-bold" onclick="tceTestOpenMeetUrl()">
+              🔗 ทดสอบเปิด
+            </button>
+          </div>
+        </div>
+        <div class="form-text text-secondary mt-2 mb-0">
+          * แนะนำให้ตั้งค่าสิทธิ์ห้อง Google Meet เป็น <b>"จำกัด / ต้องขออนุญาตเข้าร่วม (Trusted / Ask to join)"</b> เพื่อให้ครูรับนักเรียนเข้าสอบทีละกลุ่มได้โดยกลุ่มถัดไปไม่เข้ามาแทรก
+        </div>
+      </div>
 
       <!-- แถบแท็บเลือกหัวข้อตั้งค่า 3 ส่วน -->
       <div class="tce-nav-pills d-flex flex-wrap gap-2 mb-3">
@@ -292,7 +333,8 @@
     timeSlots: TCE_DEFAULT_SLOTS,
     config: {
       teachingSchedule: { '1': {}, '2': {}, '3': {}, '4': {}, '5': {} },
-      holidays: []
+      holidays: [],
+      onlineMeetUrl: ''
     },
     bookings: [],
     groups: []
@@ -393,8 +435,12 @@
     });
     tceState.config = {
       teachingSchedule: sched,
-      holidays: Array.isArray(cfg.holidays) ? cfg.holidays : []
+      holidays: Array.isArray(cfg.holidays) ? cfg.holidays : [],
+      onlineMeetUrl: String(cfg.onlineMeetUrl || '').trim()
     };
+    var meetInp = document.getElementById('tceOnlineMeetUrlInput');
+    if (meetInp) meetInp.value = tceState.config.onlineMeetUrl;
+    tceUpdateMeetStatusBadge_();
     tceState.bookings = Array.isArray(res.bookings) ? res.bookings : [];
     tceState.groups = Array.isArray(res.groups) ? res.groups : [];
     tceState.timeSlots = (res.timeSlots && res.timeSlots.length) ? res.timeSlots : TCE_DEFAULT_SLOTS;
@@ -458,19 +504,72 @@
     tceRenderTimetable_();
   }
 
+  function tceNormalizeMeetUrl_(rawUrl) {
+    var s = String(rawUrl || '').trim();
+    if (!s) return '';
+    if (/^(javascript|data|vbscript):/i.test(s)) return '';
+    return /^https?:\/\//i.test(s) ? s : ('https://' + s);
+  }
+
+  function tceUpdateMeetStatusBadge_() {
+    var badge = document.getElementById('tceMeetStatusBadge');
+    var meetInp = document.getElementById('tceOnlineMeetUrlInput');
+    var val = meetInp ? meetInp.value.trim() : (tceState.config.onlineMeetUrl || '');
+    if (!badge) return;
+    if (val) {
+      badge.className = 'badge bg-success';
+      badge.innerText = '✅ พร้อมแสดงให้นักเรียนอัตโนมัติ';
+    } else {
+      badge.className = 'badge bg-secondary';
+      badge.innerText = 'ยังไม่ได้ตั้งค่าลิงก์';
+    }
+  }
+
+  function tceOnMeetUrlInputChange() {
+    var meetInp = document.getElementById('tceOnlineMeetUrlInput');
+    tceState.config.onlineMeetUrl = meetInp ? meetInp.value.trim() : '';
+    tceUpdateMeetStatusBadge_();
+  }
+
+  function tceTestOpenMeetUrl() {
+    var meetInp = document.getElementById('tceOnlineMeetUrlInput');
+    var raw = meetInp ? meetInp.value.trim() : (tceState.config.onlineMeetUrl || '');
+    var url = tceNormalizeMeetUrl_(raw);
+    if (!url) {
+      tceShowAlert_('⚠️ กรุณาวางลิงก์ Google Meet ก่อนกดทดสอบเปิดห้องครับ', 'warning');
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
   function tceSaveConfigToServer(sourceAction) {
     tceHideAlert_();
-    var btn = document.getElementById('tceSaveTimetableBtn');
-    if (btn && sourceAction === 'timetable') {
-      btn.disabled = true;
-      btn.innerText = '⏳ กำลังบันทึกตารางสอน...';
+    // ดึงค่าลิงก์ Google Meet ล่าสุดจากช่องกรอกก่อนบันทึกเสมอ
+    var meetInp = document.getElementById('tceOnlineMeetUrlInput');
+    if (meetInp) {
+      tceState.config.onlineMeetUrl = meetInp.value.trim();
+    }
+
+    var btnTime = document.getElementById('tceSaveTimetableBtn');
+    var btnMeet = document.getElementById('tceSaveMeetBtn');
+    if (btnTime && sourceAction === 'timetable') {
+      btnTime.disabled = true;
+      btnTime.innerText = '⏳ กำลังบันทึกตารางสอน...';
+    }
+    if (btnMeet && sourceAction === 'meet') {
+      btnMeet.disabled = true;
+      btnMeet.innerText = '⏳ กำลังบันทึกลิงก์...';
     }
 
     google.script.run
       .withSuccessHandler(function(res) {
-        if (btn && sourceAction === 'timetable') {
-          btn.disabled = false;
-          btn.innerText = '💾 บันทึกการตั้งค่าตารางสอน';
+        if (btnTime && sourceAction === 'timetable') {
+          btnTime.disabled = false;
+          btnTime.innerText = '💾 บันทึกการตั้งค่าตารางสอน';
+        }
+        if (btnMeet && sourceAction === 'meet') {
+          btnMeet.disabled = false;
+          btnMeet.innerText = '💾 บันทึกลิงก์ Meet';
         }
         if (res && res.success) {
           if (res.data) tceApplyServerData_(res.data);
@@ -480,9 +579,13 @@
         }
       })
       .withFailureHandler(function(err) {
-        if (btn && sourceAction === 'timetable') {
-          btn.disabled = false;
-          btn.innerText = '💾 บันทึกการตั้งค่าตารางสอน';
+        if (btnTime && sourceAction === 'timetable') {
+          btnTime.disabled = false;
+          btnTime.innerText = '💾 บันทึกการตั้งค่าตารางสอน';
+        }
+        if (btnMeet && sourceAction === 'meet') {
+          btnMeet.disabled = false;
+          btnMeet.innerText = '💾 บันทึกลิงก์ Meet';
         }
         tceShowAlert_('เกิดข้อผิดพลาด: ' + (err.message || err), 'danger');
       })
@@ -735,7 +838,11 @@
         '<td class="text-center">' + tceEscape_(b.slotLabel) + '</td>' +
         '<td><strong>' + tceEscape_(b.groupName) + '</strong> <span class="text-muted">(ห้อง ' + tceEscape_(b.room || '-') + ')</span>' +
           '<div class="text-muted" style="font-size:0.78rem;">' + tceEscape_(b.projectTitle || '-') + '</div></td>' +
-        '<td class="text-center"><span class="badge ' + modeBadgeCls + '">' + tceEscape_(b.modeLabel) + '</span></td>' +
+        '<td class="text-center"><span class="badge ' + modeBadgeCls + '">' + tceEscape_(b.modeLabel) + '</span>' +
+          (b.examMode === 'online' && tceState.config.onlineMeetUrl
+            ? '<div class="mt-1"><a href="' + tceEscape_(tceState.config.onlineMeetUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm py-0 px-2 fw-bold" style="font-size:0.75rem;">🎥 เข้าห้อง Meet</a></div>'
+            : '') +
+        '</td>' +
         '<td class="small">' + tceEscape_(b.note || '-') + '</td>' +
         '<td class="text-center">' + whoBadge + '</td>' +
         '<td class="text-center">' +
