@@ -215,10 +215,15 @@
 
     <!-- ส่วนที่ 1: กำหนดเกณฑ์การตรวจให้คะแนนด้วย AI -->
     <div class="card criteria-card mb-3 shadow-sm">
-      <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center py-3" 
+      <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3" 
            style="cursor: pointer;" onclick="toggleCriteriaPanel()">
-        <h6 class="fw-bold m-0">🤖 ตั้งค่าเกณฑ์การตรวจให้คะแนนด้วย AI (คลิกเพื่อเปิด/ซ่อน)</h6>
-        <span class="badge bg-light text-primary">รวม 60 คะแนน</span>
+        <h6 class="fw-bold m-0">🤖 ตั้งค่าเกณฑ์การตรวจให้คะแนนด้วย AI</h6>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-light text-primary">รวม 60 คะแนน</span>
+          <button type="button" id="btnToggleCriteriaPanel" class="btn btn-light btn-sm fw-bold text-dark" onclick="event.stopPropagation(); toggleCriteriaPanel();">
+            ▼ ขยาย
+          </button>
+        </div>
       </div>
       <div id="criteriaPanelBody" class="card-body hidden">
         <p class="text-muted small mb-3">
@@ -277,7 +282,17 @@
     <div id="examScheduleConfigMountPoint"></div>
 
     <!-- ส่วนที่ 2: รายการกลุ่มโครงงานและการประเมินคะแนน (เต็ม 100 คะแนน) -->
-    <h5 class="fw-bold text-success mb-3 mt-4">📂 รายการกลุ่มโครงงานและการประเมินคะแนน (เต็ม 100 คะแนน)</h5>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 mt-4">
+      <h5 class="fw-bold text-success m-0">📂 รายการกลุ่มโครงงานและการประเมินคะแนน (เต็ม 100 คะแนน)</h5>
+      <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-outline-success btn-sm fw-bold" onclick="toggleAllGroupCards(true)">
+          📂 ขยายทุกกลุ่ม
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" onclick="toggleAllGroupCards(false)">
+          📁 ย่อทุกกลุ่ม
+        </button>
+      </div>
+    </div>
     <div id="groupsListContainer">
       <div class="text-center py-5">กำลังโหลดข้อมูลกลุ่มโครงงานทั้งหมด...</div>
     </div>
@@ -357,7 +372,10 @@
 
   var PROPOSAL_RUBRIC_PASS_SCORE = 12;
   window.__teacherGroupsMap = {};
+  window.__teacherAllGroupsMap = {};
+  window.__teacherPendingScore4 = {};
   window.isRubricModalOpen = false;
+  var activeRubricSourceContext = 'card';
   var activeRubricGroupId = null;
   var activeRubricSelections = {}; // { 1: 4, 2: 3, ... }
 
@@ -420,8 +438,26 @@
     '</div>';
   }
 
-  function openProposalRubricModal(groupId) {
-    var group = window.__teacherGroupsMap[groupId] || { groupId: groupId, groupName: groupId, projectTitle: '-', members: [] };
+  function openProposalRubricModal(groupId, sourceContext) {
+    var group = window.__teacherAllGroupsMap[groupId] || window.__teacherGroupsMap[groupId] || null;
+    if (!group && typeof tceState !== 'undefined' && tceState) {
+      var fromBooking = (tceState.bookings || []).find(function(b) { return String(b.groupId) === String(groupId); });
+      var fromGroupList = (tceState.groups || []).find(function(g) { return String(g.groupId) === String(groupId); });
+      if (fromBooking || fromGroupList) {
+        var src = fromBooking || fromGroupList;
+        group = {
+          groupId: groupId,
+          groupName: src.groupName || groupId,
+          projectTitle: src.projectTitle || '-',
+          members: [],
+          scores: {}
+        };
+      }
+    }
+    if (!group) {
+      group = { groupId: groupId, groupName: groupId, projectTitle: '-', members: [], scores: {} };
+    }
+    activeRubricSourceContext = sourceContext || 'card';
     activeRubricGroupId = groupId;
     activeRubricSelections = {};
 
@@ -496,6 +532,9 @@
               '<h5 id="rubricModalTitle" class="fw-bold m-0">📋 แบบประเมินการสอบเค้าโครงโครงงานอาชีพ (ครั้งที่ 4 - เต็ม 20 คะแนน)</h5>' +
               '<div class="mt-1 small"><strong>กลุ่ม:</strong> ' + safeRubricEscape_(group.groupName) + ' (' + safeRubricEscape_(group.groupId) + ') | <strong>โครงงาน:</strong> ' + safeRubricEscape_(group.projectTitle || '(ยังไม่ระบุ)') + '</div>' +
               '<div class="small text-warning mt-1"><strong>สมาชิก:</strong> ' + safeRubricEscape_(memberText || '-') + '</div>' +
+              ((group.scores && group.scores.score4 !== '' && group.scores.score4 !== undefined && group.scores.score4 !== null)
+                ? '<div class="mt-1"><span class="badge bg-light text-success fw-bold">✅ คะแนนในระบบปัจจุบัน: ' + safeRubricEscape_(group.scores.score4) + ' / 20 คะแนน</span></div>'
+                : '<div class="mt-1"><span class="badge bg-warning text-dark">⏳ ยังไม่ได้บันทึกคะแนนสอบเค้าโครงลงระบบ</span></div>') +
             '</div>' +
             '<button type="button" class="btn btn-light btn-sm fw-bold px-3" onclick="closeProposalRubricModal()">✕ ปิด</button>' +
           '</div>' +
@@ -521,7 +560,8 @@
             '<div class="d-flex gap-2 flex-wrap">' +
               '<button type="button" class="btn btn-outline-secondary btn-touch" onclick="resetProposalRubricSelections()">🔄 ล้างคะแนน</button>' +
               '<button type="button" class="btn btn-outline-danger btn-touch" onclick="closeProposalRubricModal()">ยกเลิก</button>' +
-              '<button type="button" id="btnSubmitProposalRubric" class="btn btn-success btn-touch px-4 fw-bold shadow-sm" onclick="submitProposalRubricScore()">✅ ยืนยันส่งคะแนน</button>' +
+              '<button type="button" id="btnFillProposalRubric" class="btn btn-outline-primary btn-touch fw-bold" onclick="submitProposalRubricScore(false)">📥 เติมลงช่องครั้งที่ 4</button>' +
+              '<button type="button" id="btnSubmitProposalRubric" class="btn btn-success btn-touch px-4 fw-bold shadow-sm" onclick="submitProposalRubricScore(true)">💾 ยืนยันและบันทึกลงระบบทันที</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -647,15 +687,15 @@
     if (submitBtn) {
       if (count === 5) {
         submitBtn.className = 'btn btn-success btn-touch px-4 fw-bold shadow-sm';
-        submitBtn.innerText = '✅ ยืนยันส่งคะแนน (' + total + ' / 20 คะแนน)';
+        submitBtn.innerText = '💾 ยืนยันและบันทึกลงระบบทันที (' + total + ' / 20)';
       } else {
         submitBtn.className = 'btn btn-primary btn-touch px-4 fw-bold';
-        submitBtn.innerText = '✅ ยืนยันส่งคะแนน (เลือกแล้ว ' + count + '/5)';
+        submitBtn.innerText = '💾 ยืนยันและบันทึกทันที (เลือกแล้ว ' + count + '/5)';
       }
     }
   }
 
-  function submitProposalRubricScore() {
+  function submitProposalRubricScore(saveImmediately) {
     if (!activeRubricGroupId) return;
 
     var missingIds = [];
@@ -685,8 +725,9 @@
     }
 
     var targetGroupId = activeRubricGroupId;
-    var groupObj = window.__teacherGroupsMap[targetGroupId];
+    var groupObj = window.__teacherAllGroupsMap[targetGroupId] || window.__teacherGroupsMap[targetGroupId];
     var groupName = groupObj ? groupObj.groupName : targetGroupId;
+    var fromContext = activeRubricSourceContext;
 
     // บันทึกรายละเอียดเกณฑ์รายข้อลง localStorage เพื่อเรียกดู/แก้ไขภายหลังได้
     saveRubricForGroup_(targetGroupId, Object.assign({}, activeRubricSelections), totalScore);
@@ -695,7 +736,7 @@
     var scoreInput = document.getElementById('mScore4_' + targetGroupId);
     if (scoreInput) {
       scoreInput.value = totalScore;
-      scoreInput.setAttribute('data-ai-unsaved', 'true'); // ป้องกันระบบ Auto-Sync รีเซ็ตค่าก่อนครูกดปุ่มบันทึก
+      scoreInput.setAttribute('data-ai-unsaved', 'true');
       scoreInput.classList.add('rubric-score-filled-flash');
       scoreInput.dispatchEvent(new Event('input', { bubbles: true }));
       scoreInput.dispatchEvent(new Event('change', { bubbles: true }));
@@ -707,6 +748,73 @@
       summaryBox.innerHTML = buildRubricSummaryBadgeHtml_(targetGroupId);
     }
 
+    if (saveImmediately === true) {
+      // อ่านคะแนนครั้งที่ 5 และ 6 เดิมไว้เพื่อไม่ให้ทับค่าเดิม
+      var el5 = document.getElementById('mScore5_' + targetGroupId);
+      var el6 = document.getElementById('mScore6_' + targetGroupId);
+      var s5Val = el5 ? el5.value : ((groupObj && groupObj.scores && groupObj.scores.score5 !== '' && groupObj.scores.score5 !== undefined) ? groupObj.scores.score5 : '');
+      var s6Val = el6 ? el6.value : ((groupObj && groupObj.scores && groupObj.scores.score6 !== '' && groupObj.scores.score6 !== undefined) ? groupObj.scores.score6 : '');
+
+      var btnSave = document.getElementById('btnSubmitProposalRubric');
+      var btnFill = document.getElementById('btnFillProposalRubric');
+      if (btnSave) {
+        btnSave.disabled = true;
+        btnSave.innerText = '⏳ กำลังบันทึกคะแนนลงระบบ...';
+      }
+      if (btnFill) btnFill.disabled = true;
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            delete window.__teacherPendingScore4[targetGroupId];
+            if (scoreInput) {
+              scoreInput.removeAttribute('data-ai-unsaved');
+              scoreInput.classList.remove('rubric-score-filled-flash');
+            }
+            closeProposalRubricModal();
+            if (res.dashboard) {
+              renderTeacherData(res.dashboard, true);
+            } else if (typeof window.tceSyncScoresFromTeacherDashboard === 'function') {
+              window.tceSyncScoresFromTeacherDashboard();
+            }
+            showTeacherAlert(
+              '✅ บันทึกคะแนนสอบเค้าโครง (ครั้งที่ 4) ของกลุ่ม "' + groupName + '" = ' + totalScore + ' / 20 คะแนน ลงระบบเรียบร้อยแล้ว!',
+              'success'
+            );
+          } else {
+            if (btnSave) {
+              btnSave.disabled = false;
+              btnSave.innerText = '💾 ยืนยันและบันทึกลงระบบทันที (' + totalScore + ' / 20)';
+            }
+            if (btnFill) btnFill.disabled = false;
+            var errBox = document.getElementById('rubricModalInlineAlert');
+            if (errBox) {
+              errBox.innerText = '❌ บันทึกลงระบบไม่สำเร็จ: ' + ((res && res.message) ? res.message : 'ไม่ทราบสาเหตุ');
+              errBox.classList.remove('hidden');
+            }
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (btnSave) {
+            btnSave.disabled = false;
+            btnSave.innerText = '💾 ยืนยันและบันทึกลงระบบทันที (' + totalScore + ' / 20)';
+          }
+          if (btnFill) btnFill.disabled = false;
+          var errBox = document.getElementById('rubricModalInlineAlert');
+          if (errBox) {
+            errBox.innerText = '❌ เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + (err.message || err);
+            errBox.classList.remove('hidden');
+          }
+        })
+        .saveTeacherManualScores(targetGroupId, groupName, totalScore, s5Val, s6Val);
+      return;
+    }
+
+    // โหมดเติมลงช่องครั้งที่ 4 อย่างเดียว (ยังไม่บันทึกลงชีท)
+    window.__teacherPendingScore4[targetGroupId] = totalScore;
+    if (typeof window.tceSyncScoresFromTeacherDashboard === 'function') {
+      window.tceSyncScoresFromTeacherDashboard();
+    }
     closeProposalRubricModal();
 
     showTeacherAlert(
@@ -714,7 +822,8 @@
       'success'
     );
 
-    if (scoreInput) {
+    if (fromContext !== 'booking' && scoreInput) {
+      toggleGroupReviewCard(targetGroupId, true);
       scoreInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
@@ -764,7 +873,11 @@
   // ==========================================================
   function togglePp5PanelBody() {
     var bodyEl = document.getElementById('pp5PanelBody');
-    if (bodyEl) bodyEl.classList.toggle('hidden');
+    var btnEl = document.getElementById('btnTogglePp5Panel');
+    if (!bodyEl) return;
+    bodyEl.classList.toggle('hidden');
+    var isHidden = bodyEl.classList.contains('hidden');
+    if (btnEl) btnEl.innerText = isHidden ? '▼ ขยาย' : '▲ ย่อ';
   }
 
   function gatherPp5FormConfig() {
@@ -984,7 +1097,36 @@
 
   function toggleCriteriaPanel() {
     var body = document.getElementById('criteriaPanelBody');
-    if (body) body.classList.toggle('hidden');
+    var btnEl = document.getElementById('btnToggleCriteriaPanel');
+    if (!body) return;
+    body.classList.toggle('hidden');
+    var isHidden = body.classList.contains('hidden');
+    if (btnEl) btnEl.innerText = isHidden ? '▼ ขยาย' : '▲ ย่อ';
+  }
+
+  function toggleGroupReviewCard(groupId, forceOpen) {
+    var bodyEl = document.getElementById('groupCardBody_' + groupId);
+    var btnEl = document.getElementById('btnToggleGroupCard_' + groupId);
+    if (!bodyEl) return;
+    if (forceOpen === true) bodyEl.classList.remove('hidden');
+    else if (forceOpen === false) bodyEl.classList.add('hidden');
+    else bodyEl.classList.toggle('hidden');
+
+    var isHidden = bodyEl.classList.contains('hidden');
+    if (btnEl) btnEl.innerText = isHidden ? '▼ ขยายดู/ตรวจ' : '▲ ย่อเก็บ';
+  }
+
+  function toggleAllGroupCards(shouldExpand) {
+    var bodies = document.querySelectorAll('.group-review-card-body');
+    bodies.forEach(function(bodyEl) {
+      var gid = bodyEl.getAttribute('data-group-id');
+      if (shouldExpand) bodyEl.classList.remove('hidden');
+      else bodyEl.classList.add('hidden');
+      if (gid) {
+        var btnEl = document.getElementById('btnToggleGroupCard_' + gid);
+        if (btnEl) btnEl.innerText = shouldExpand ? '▲ ย่อเก็บ' : '▼ ขยายดู/ตรวจ';
+      }
+    });
   }
 
   function buildTeacherParagraphPrefix(p) {
@@ -1374,16 +1516,25 @@
       var memberNames = (g.members || []).map(function(m, idx) { return (idx + 1) + '. ' + m.fullName + ' (ห้อง ' + m.room + ' เลขที่ ' + m.number + ')'; }).join(' | ');
       var rubricSummaryHtml = buildRubricSummaryBadgeHtml_(g.groupId);
 
+      var hasScore4 = (sc.score4 !== '' && sc.score4 !== undefined && sc.score4 !== null);
+      var score4HeaderTag = hasScore4
+        ? '<span class="badge bg-success px-2 py-1">✅ สอบเค้าโครง: ' + escapeHtml(sc.score4) + '/20</span>'
+        : '<span class="badge bg-secondary px-2 py-1">⏳ รอสอบเค้าโครง</span>';
+
       var cardHtml = '<div class="card group-review-card overflow-hidden">' +
-        '<div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3 flex-wrap gap-2">' +
+        '<div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3 flex-wrap gap-2" style="cursor: pointer;" onclick="toggleGroupReviewCard('' + g.groupId + '')">' +
           '<div>' +
             '<h5 class="fw-bold m-0">กลุ่ม: ' + escapeHtml(g.groupName) + ' (' + escapeHtml(g.groupId) + ')</h5>' +
             '<div class="small text-light mt-1"><strong>ชื่อโครงงาน:</strong> ' + escapeHtml(g.projectTitle || '(ยังไม่ระบุ)') + '</div>' +
             '<div class="small text-warning mt-1"><strong>สมาชิก:</strong> ' + escapeHtml(memberNames || '-') + '</div>' +
           '</div>' +
-          '<div class="badge bg-warning text-dark fs-5 px-3 py-2">คะแนนรวม: ' + (sc.total || 0) + ' / 100 คะแนน</div>' +
+          '<div class="d-flex align-items-center flex-wrap gap-2">' +
+            score4HeaderTag +
+            '<div class="badge bg-warning text-dark fs-6 px-3 py-2">รวม: ' + (sc.total || 0) + ' / 100</div>' +
+            '<button type="button" id="btnToggleGroupCard_' + g.groupId + '" class="btn btn-light btn-sm fw-bold text-dark" onclick="event.stopPropagation(); toggleGroupReviewCard('' + g.groupId + '')">▼ ขยายดู/ตรวจ</button>' +
+          '</div>' +
         '</div>' +
-        '<div class="card-body p-4">' +
+        '<div id="groupCardBody_' + g.groupId + '" data-group-id="' + g.groupId + '" class="card-body p-4 hidden group-review-card-body">' +
           '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">' +
             '<h6 class="fw-bold text-secondary m-0">📌 ส่วนที่ 1: เปิดดูเนื้อหาและตรวจอนุมัติการส่งงานรายปุ่ม (ครบทั้ง 8 ปุ่ม: ปุ่มที่ 1 – ปุ่มที่ 8)</h6>' +
             '<button type="button" class="btn btn-outline-dark btn-sm fw-bold" onclick="toggleAllStepsForGroup(\'' + g.groupId + '\')">📖 เปิด / ซ่อนเนื้อหาทุกปุ่มของกลุ่มนี้</button>' +
@@ -1498,6 +1649,7 @@
 
     google.script.run.withSuccessHandler(function(res) {
       if (res.success) {
+        delete window.__teacherPendingScore4[groupId];
         if (el4) {
           el4.removeAttribute('data-ai-unsaved');
           el4.classList.remove('rubric-score-filled-flash');
@@ -1649,10 +1801,19 @@
     function captureCurrentUIState() {
       var state = {
         scrollY: window.scrollY || window.pageYOffset || 0,
+        openGroupCards: {},
         openViewers: {},
         inputValues: {},
         aiUnsavedInputs: {}
       };
+
+      var groupBodies = document.querySelectorAll('.group-review-card-body');
+      groupBodies.forEach(function(el) {
+        var gid = el.getAttribute('data-group-id');
+        if (gid && !el.classList.contains('hidden')) {
+          state.openGroupCards[gid] = true;
+        }
+      });
 
       var viewers = document.querySelectorAll('.student-content-viewer');
       viewers.forEach(function(el) {
@@ -1676,6 +1837,12 @@
 
     function restoreCurrentUIState(state, preserveScroll) {
       if (!state) return;
+
+      if (state.openGroupCards) {
+        Object.keys(state.openGroupCards).forEach(function(gid) {
+          toggleGroupReviewCard(gid, true);
+        });
+      }
 
       Object.keys(state.openViewers).forEach(function(viewerId) {
         var el = document.getElementById(viewerId);
@@ -1852,6 +2019,12 @@
         if (res && res.groups) {
           cachedDashboardResponse = res;
           lastDataSignature = computeGroupsSignature(res.groups);
+          window.__teacherAllGroupsMap = {};
+          res.groups.forEach(function(grpItem) {
+            if (grpItem && grpItem.groupId) {
+              window.__teacherAllGroupsMap[grpItem.groupId] = grpItem;
+            }
+          });
         }
         if (!cachedDashboardResponse) return;
 
@@ -1994,6 +2167,9 @@
 
         updateSyncStatusText('⚡ ซิงค์ข้อมูลล่าสุดเมื่อ ' + formatTimeNow(), false);
         restoreCurrentUIState(savedUI, keepScrollPosition !== false);
+        if (typeof window.tceSyncScoresFromTeacherDashboard === 'function') {
+          window.tceSyncScoresFromTeacherDashboard();
+        }
       };
     }
 
