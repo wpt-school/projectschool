@@ -273,6 +273,9 @@
       <?!= include('ExportGrade'); ?>
     </div>
 
+    <!-- จุดติดตั้งหน้าต่างตั้งค่าการนัดสอบเค้าโครง (นอกเวลา) จากไฟล์ ExamScheduleConfig.html -->
+    <div id="examScheduleConfigMountPoint"></div>
+
     <!-- ส่วนที่ 2: รายการกลุ่มโครงงานและการประเมินคะแนน (เต็ม 100 คะแนน) -->
     <h5 class="fw-bold text-success mb-3 mt-4">📂 รายการกลุ่มโครงงานและการประเมินคะแนน (เต็ม 100 คะแนน)</h5>
     <div id="groupsListContainer">
@@ -729,6 +732,9 @@
       mount.innerHTML = tpl.innerHTML;
       loadDashboard();
       loadSavedPp5ConfigToInputs(false);
+      if (typeof injectExamScheduleConfigCardIfNeeded === 'function') {
+        injectExamScheduleConfigCardIfNeeded();
+      }
     }
   }
 
@@ -2017,3 +2023,4 @@
   })();
 </script>
 <?!= include('SystemConfig'); ?>
+<?!= include('ExamScheduleConfig'); ?>
