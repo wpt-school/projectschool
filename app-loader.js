@@ -1,6 +1,6 @@
 /**
  * app-loader.js
- * โหลดไฟล์ HTML ย่อย (Workspace, Teacher, ExportGrade, SystemConfig) บน GitHub Pages
+ * โหลดไฟล์ HTML ย่อย (Workspace, Teacher, ExamSchedule, ExportGrade, SystemConfig, ExamScheduleConfig) บน GitHub Pages
  * และจำลองการทำงานของ <?!= include('...'); ?> พร้อมสั่งรันสคริปต์และอีเวนต์เริ่มต้น
  */
 (function() {
@@ -119,7 +119,7 @@
         }
       }
 
-      // แจ้งอีเวนต์ DOMContentLoaded เพื่อให้สคริปต์ใน Teacher.html และ SystemConfig.html เริ่มทำงาน
+      // แจ้งอีเวนต์ DOMContentLoaded เพื่อให้สคริปต์ใน Teacher.html, SystemConfig.html และ ExamScheduleConfig.html เริ่มทำงาน
       window.dispatchEvent(new Event('DOMContentLoaded'));
 
       if (loadingOverlay) loadingOverlay.classList.add('hidden');
