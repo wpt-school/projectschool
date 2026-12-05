@@ -92,19 +92,23 @@
 
     var wsMount = document.getElementById('workspaceMountPoint');
     var tcMount = document.getElementById('teacherMountPoint');
+    var esMount = document.getElementById('examScheduleMountPoint');
     var loadingOverlay = document.getElementById('appInitLoading');
 
     Promise.all([
       fetchAndResolveIncludes('Workspace'),
-      fetchAndResolveIncludes('Teacher')
+      fetchAndResolveIncludes('Teacher'),
+      fetchAndResolveIncludes('ExamSchedule')
     ])
     .then(function(results) {
       var workspaceHtml = results[0];
       var teacherHtml = results[1];
+      var examScheduleHtml = results[2];
 
-      // โหลด Workspace ก่อนเพื่อให้ฟังก์ชัน escapeHtml() พร้อมใช้งานใน Teacher
+      // โหลด Workspace ก่อนเพื่อให้ฟังก์ชัน escapeHtml() พร้อมใช้งานใน Teacher และ ExamSchedule
       if (wsMount) mountHtmlWithScripts(wsMount, workspaceHtml);
       if (tcMount) mountHtmlWithScripts(tcMount, teacherHtml);
+      if (esMount) mountHtmlWithScripts(esMount, examScheduleHtml);
 
       // รองรับการเปิดหน้าครูโดยตรงผ่าน ?page=teacher
       var params = new URLSearchParams(window.location.search);
