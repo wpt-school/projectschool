@@ -1,0 +1,1199 @@
+<!-- ===================================================================== -->
+<!-- ไฟล์ ExamSchedule.html : หน้าต่างนัดสอบเค้าโครงโครงงานอาชีพ (นอกเวลา) -->
+<!-- แยกไฟล์อิสระจาก Index.html เพื่อให้ดูแลและพัฒนาต่อได้ง่าย                 -->
+<!-- ===================================================================== -->
+<style>
+  .es-header-card {
+    background: linear-gradient(135deg, #0f766e, #15803d);
+    color: #ffffff;
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: 0 6px 20px rgba(15, 118, 110, 0.16);
+  }
+  .es-step-card {
+    background: #ffffff;
+    border: 1px solid #d1e7dd;
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 18px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+  }
+  .es-step-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #198754;
+    color: #ffffff;
+    font-weight: 700;
+    margin-right: 8px;
+    flex-shrink: 0;
+  }
+  /* ปฏิทินเลือกวันสอบ */
+  .es-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+  }
+  .es-cal-weekday {
+    text-align: center;
+    font-weight: 700;
+    font-size: 0.88rem;
+    padding: 8px 4px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #334155;
+  }
+  .es-cal-weekday.wk-sun { background: #fee2e2; color: #b91c1c; }
+  .es-cal-weekday.wk-sat { background: #ede9fe; color: #6d28d9; }
+
+  .es-cal-day {
+    min-height: 78px;
+    border-radius: 10px;
+    border: 2px solid #e2e8f0;
+    background: #ffffff;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: left;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    position: relative;
+  }
+  .es-cal-day:hover:not(.es-day-disabled):not(.es-day-empty) {
+    border-color: #198754;
+    background: #f0fdf4;
+    transform: translateY(-1px);
+  }
+  .es-cal-day.es-day-empty {
+    background: transparent;
+    border: 1px dashed #e2e8f0;
+    cursor: default;
+  }
+  .es-cal-day.es-day-weekend {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+    color: #94a3b8;
+    cursor: not-allowed;
+  }
+  .es-cal-day.es-day-past {
+    background: #f1f5f9;
+    border-color: #e2e8f0;
+    color: #94a3b8;
+    cursor: not-allowed;
+  }
+  .es-cal-day.es-day-holiday {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+    cursor: not-allowed;
+  }
+  .es-cal-day.es-day-today {
+    border-color: #0d6efd;
+  }
+  .es-cal-day.es-day-selected {
+    border-color: #198754 !important;
+    background: #dcfce7 !important;
+    box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.22);
+  }
+  .es-day-num {
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1.2;
+  }
+  .es-day-tag {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 5px;
+    border-radius: 6px;
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* การ์ดเลือกรูปแบบการสอบ */
+  .es-mode-card {
+    border: 2px solid #dee2e6;
+    border-radius: 14px;
+    padding: 16px;
+    background: #ffffff;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    height: 100%;
+    text-align: left;
+    width: 100%;
+  }
+  .es-mode-card:hover {
+    border-color: #0d6efd;
+    background: #f8fbff;
+  }
+  .es-mode-card.active {
+    border-color: #0d6efd;
+    background: #e7f1ff;
+    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.18);
+  }
+
+  /* การ์ดเลือกช่วงเวลา (คาบสอบ) */
+  .es-slot-card {
+    border: 2px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 12px 14px;
+    background: #ffffff;
+    transition: all 0.16s ease;
+    cursor: pointer;
+    width: 100%;
+    text-align: left;
+    height: 100%;
+  }
+  .es-slot-card:hover:not(:disabled) {
+    border-color: #198754;
+    background: #f0fdf4;
+  }
+  .es-slot-card.active {
+    border-color: #198754 !important;
+    background: #dcfce7 !important;
+    box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.22);
+  }
+  .es-slot-card.slot-blocked {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+    color: #64748b;
+    cursor: not-allowed;
+    opacity: 0.85;
+  }
+  .es-slot-card.slot-full {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+    cursor: not-allowed;
+  }
+  .es-slot-card.slot-lunch {
+    border-left: 5px solid #f59e0b;
+  }
+  .es-booked-chip {
+    display: inline-block;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    font-size: 0.76rem;
+    padding: 2px 7px;
+    border-radius: 6px;
+    margin: 2px 3px 0 0;
+  }
+  @media (max-width: 576px) {
+    .es-cal-day { min-height: 62px; padding: 4px; }
+    .es-day-num { font-size: 0.9rem; }
+    .es-day-tag { font-size: 0.65rem; padding: 1px 4px; }
+  }
+</style>
+
+<div id="examScheduleSection" class="hidden">
+  <!-- ส่วนหัวหน้านัดสอบนอกเวลา -->
+  <div class="es-header-card mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <h5 class="fw-bold m-0">📅 นัดสอบเค้าโครงโครงงานอาชีพ (นอกเวลา)</h5>
+      <div class="small text-light mt-1">เลือกวันสอบจากปฏิทิน ➔ เลือกรูปแบบการสอบ ➔ เลือกคาบเวลาที่ว่าง (จำกัดไม่เกิน 3 กลุ่ม/คาบ)</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <button type="button" class="btn btn-light btn-touch text-success fw-bold" onclick="loadExamScheduleViewData(true)">
+        🔄 โหลดตารางล่าสุด
+      </button>
+      <button type="button" class="btn btn-warning btn-touch text-dark fw-bold" onclick="closeExamScheduleView()">
+        ← กลับหน้าหลัก
+      </button>
+    </div>
+  </div>
+
+  <!-- กล่องแจ้งเตือนเฉพาะหน้านัดสอบ -->
+  <div id="esAlertBox" class="alert hidden" role="alert"></div>
+
+  <!-- แสดงนัดหมายปัจจุบันของกลุ่ม (กรณีล็อกอินอยู่แล้ว) -->
+  <div id="esMyCurrentBookingBanner" class="alert alert-info hidden mb-3 shadow-sm"></div>
+
+  <!-- ขั้นตอนที่ 1: ปฏิทินเลือกวันที่ต้องการสอบ -->
+  <div class="es-step-card">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div class="d-flex align-items-center">
+        <span class="es-step-badge">1</span>
+        <div>
+          <h6 class="fw-bold m-0 text-success">เลือกวันที่ต้องการสอบจากปฏิทิน</h6>
+          <small class="text-muted">คลิกเลือกวันจันทร์ – ศุกร์ ที่เปิดให้นัดสอบ (วันหยุด/วันกิจกรรมสีแดงไม่สามารถเลือกได้)</small>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm fw-bold px-3" onclick="esChangeMonth(-1)">◀ เดือนก่อน</button>
+        <span id="esCalendarMonthLabel" class="fw-bold text-dark px-2 fs-6">-</span>
+        <button type="button" class="btn btn-outline-secondary btn-sm fw-bold px-3" onclick="esChangeMonth(1)">เดือนถัดไป ▶</button>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-3 small mb-3 text-muted">
+      <span><span class="badge bg-success-subtle text-success border border-success">ว่าง</span> วันเปิดนัดสอบ (จ.–ศ.)</span>
+      <span><span class="badge bg-danger-subtle text-danger border border-danger">วันหยุด</span> วันกิจกรรม/งดสอบ</span>
+      <span><span class="badge bg-light text-secondary border">ส.–อา.</span> วันหยุดสุดสัปดาห์</span>
+      <span><span class="badge bg-primary">กรอบน้ำเงิน</span> วันนี้</span>
+    </div>
+
+    <div id="esCalendarContainer">
+      <div class="text-center py-4 text-muted">⏳ กำลังโหลดข้อมูลปฏิทินและตารางสอบ...</div>
+    </div>
+
+    <div id="esHolidayNoticeBox" class="alert alert-danger mt-3 mb-0 hidden small fw-semibold"></div>
+  </div>
+
+  <!-- ขั้นตอนที่ 2: เลือกรูปแบบการสอบ (แสดงหลังจากเลือกวันที่แล้ว) -->
+  <div id="esStep2ModeCard" class="es-step-card hidden">
+    <div class="d-flex align-items-center mb-3">
+      <span class="es-step-badge">2</span>
+      <div>
+        <h6 class="fw-bold m-0 text-primary">เลือกรูปแบบการสอบ</h6>
+        <small class="text-muted">วันที่ที่เลือก: <strong id="esSelectedDateThaiText" class="text-success">-</strong></small>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-12 col-md-4">
+        <button type="button" id="esModeBtn_normal" class="es-mode-card" onclick="esSelectExamMode('normal')">
+          <div class="fw-bold fs-6 text-dark mb-1">1) 🎤 สอบนำเสนอรูปแบบปกติ</div>
+          <div class="small text-muted">นำเสนอเค้าโครงโครงงานต่อหน้าครูผู้สอนตามคาบเวลาที่นัดหมาย</div>
+        </button>
+      </div>
+      <div class="col-12 col-md-4">
+        <button type="button" id="esModeBtn_online" class="es-mode-card" onclick="esSelectExamMode('online')">
+          <div class="fw-bold fs-6 text-dark mb-1">2) 💻 การสอบรูปแบบออนไลน์</div>
+          <div class="small text-muted">นัดสอบนำเสนอและตอบคำถามออนไลน์ผ่าน Google Meet ตามช่วงเวลาที่เลือก</div>
+        </button>
+      </div>
+      <div class="col-12 col-md-4">
+        <button type="button" id="esModeBtn_video" class="es-mode-card" onclick="esSelectExamMode('video')">
+          <div class="fw-bold fs-6 text-dark mb-1">3) 🎬 การสอบผ่านคลิปวิดีโอ</div>
+          <div class="small text-muted">อัดคลิปวิดีโอนำเสนอส่งลิงก์ให้ครูตรวจประเมินและซักถามตามรอบที่จอง</div>
+        </button>
+      </div>
+    </div>
+
+    <!-- กล่องแสดงลิงก์ห้องสอบ Google Meet ประจำของครูอัตโนมัติเมื่อเลือกรูปแบบที่ 2 (ออนไลน์) -->
+    <div id="esOnlineMeetBox" class="mt-3 p-3 rounded border hidden" style="background:#eef6ff; border-color:#93c5fd !important;"></div>
+
+    <!-- ช่องเสริมสำหรับแนบลิงก์คลิปเมื่อเลือกรูปแบบที่ 3 -->
+    <div id="esVideoLinkBox" class="mt-3 p-3 bg-light rounded border hidden">
+      <label class="form-label fw-bold text-primary mb-1">🔗 ลิงก์คลิปวิดีโอนำเสนอ (YouTube / Google Drive) — ใส่ตอนนี้หรือส่งภายหลังได้</label>
+      <input type="url" id="esVideoUrlInput" class="form-control" placeholder="https://youtu.be/... หรือ https://drive.google.com/...">
+    </div>
+  </div>
+
+  <!-- ขั้นตอนที่ 3: เลือกช่วงเวลา (คาบสอบ) แสดงหลังจากเลือกรูปแบบการสอบแล้ว -->
+  <div id="esStep3SlotCard" class="es-step-card hidden">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <div class="d-flex align-items-center">
+        <span class="es-step-badge">3</span>
+        <div>
+          <h6 class="fw-bold m-0 text-success">เลือกช่วงเวลา (คาบสอบ)</h6>
+          <small class="text-muted">คาบที่แสดง 🔒 คือคาบตารางสอนของครู (นักเรียนเลือกไม่ได้) | คาบที่เปิดรับจองได้สูงสุด 3 กลุ่มต่อคาบ</small>
+        </div>
+      </div>
+      <span id="esSelectedModeBadge" class="badge bg-primary px-3 py-2"></span>
+    </div>
+
+    <div id="esTimeSlotsGrid" class="row g-2"></div>
+  </div>
+
+  <!-- ขั้นตอนที่ 4: ยืนยันข้อมูลกลุ่มและบันทึกการนัดสอบ -->
+  <div id="esStep4ConfirmCard" class="es-step-card hidden" style="border: 2px solid #198754; background: #f8fffb;">
+    <div class="d-flex align-items-center mb-3">
+      <span class="es-step-badge">4</span>
+      <div>
+        <h6 class="fw-bold m-0 text-success">ยืนยันข้อมูลกลุ่มและบันทึกการนัดสอบ</h6>
+        <small class="text-muted">ตรวจสอบวัน เวลา และรูปแบบการสอบให้ถูกต้องก่อนกดยืนยัน</small>
+      </div>
+    </div>
+
+    <div class="p-3 bg-white rounded border mb-3">
+      <div class="row g-2 small">
+        <div class="col-12 col-md-4"><strong>📅 วันที่สอบ:</strong> <span id="esSummaryDate" class="text-success fw-bold">-</span></div>
+        <div class="col-12 col-md-4"><strong>📝 รูปแบบการสอบ:</strong> <span id="esSummaryMode" class="text-primary fw-bold">-</span></div>
+        <div class="col-12 col-md-4"><strong>⏰ ช่วงเวลา:</strong> <span id="esSummarySlot" class="text-danger fw-bold">-</span></div>
+      </div>
+      <div id="esSummaryMeetRow" class="mt-2 pt-2 border-top small hidden"></div>
+    </div>
+
+    <!-- กรณีล็อกอินแล้วและมีกลุ่ม -->
+    <div id="esLoggedInGroupBox" class="alert alert-success hidden mb-3">
+      <div class="fw-bold">✅ ยืนยันตัวตนอัตโนมัติในนามกลุ่มของคุณ:</div>
+      <div id="esLoggedInGroupText" class="mt-1"></div>
+    </div>
+
+    <!-- กรณีเข้าจากหน้าแรก (ยังไม่ได้ล็อกอิน) -->
+    <div id="esGuestGroupBox" class="row g-3 mb-3 hidden">
+      <div class="col-12 col-md-4">
+        <label class="form-label fw-bold">1) กรองห้องเรียน</label>
+        <select id="esRoomFilterSelect" class="form-select" onchange="esPopulateGroupDropdown()"></select>
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label fw-bold">2) เลือกกลุ่มโครงงานของคุณ</label>
+        <select id="esGroupSelect" class="form-select" onchange="esOnGuestGroupChange()"></select>
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label fw-bold">3) รหัสผ่านกลุ่ม (เพื่อยืนยันตัวตน)</label>
+        <input type="password" id="esGroupPassInput" class="form-control" placeholder="กรอกรหัสผ่านประจำกลุ่ม">
+      </div>
+      <div id="esGuestExistingInfo" class="col-12 hidden"></div>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label fw-semibold">หมายเหตุเพิ่มเติมถึงครูผู้สอน (ถ้ามี)</label>
+      <input type="text" id="esStudentNoteInput" class="form-control" placeholder="เช่น ขอสอบเป็นกลุ่มแรกในคาบ หรือระบุรายละเอียดเพิ่มเติม">
+    </div>
+
+    <div class="d-flex gap-2 flex-wrap">
+      <button type="button" id="esConfirmBookBtn" class="btn btn-success btn-lg-ipad flex-grow-1 shadow-sm" onclick="esSubmitStudentBooking()">
+        ✅ ยืนยันการนัดสอบเค้าโครง
+      </button>
+    </div>
+  </div>
+
+  <!-- ตารางแสดงคิวสอบของวันที่เลือก (หรือคิวทั้งหมด) -->
+  <div class="es-step-card">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <h6 class="fw-bold m-0 text-dark">📋 รายการคิวนัดสอบเค้าโครง <span id="esBookingsTableScope" class="text-success">(ทั้งหมด)</span></h6>
+      <div class="btn-group btn-group-sm">
+        <button type="button" id="esScopeSelectedBtn" class="btn btn-outline-success" onclick="esSetBookingsViewScope('selected')">เฉพาะวันที่เลือก</button>
+        <button type="button" id="esScopeAllBtn" class="btn btn-success" onclick="esSetBookingsViewScope('all')">แสดงทุกวัน</button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-bordered table-hover align-middle mb-0 small">
+        <thead class="table-light text-center">
+          <tr>
+            <th style="width: 18%;">วันที่สอบ</th>
+            <th style="width: 18%;">คาบ / เวลา</th>
+            <th>กลุ่ม / ห้อง / ชื่อโครงงาน</th>
+            <th style="width: 18%;">รูปแบบการสอบ</th>
+            <th style="width: 14%;">ผู้ลงคิว</th>
+          </tr>
+        </thead>
+        <tbody id="esBookingsTableBody">
+          <tr><td colspan="5" class="text-center text-muted py-3">ยังไม่มีรายการนัดสอบในระบบ</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  // =====================================================================
+  // สคริปต์ควบคุมหน้านัดสอบเค้าโครง (นอกเวลา) สำหรับนักเรียน (ExamSchedule.html)
+  // =====================================================================
+  var ES_THAI_MONTHS = [
+    'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+  ];
+  var ES_THAI_DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+
+  var ES_DEFAULT_SLOTS = [
+    { id: 'P1',    label: 'คาบ 1',         time: '08.30 - 09.20 น.' },
+    { id: 'P2',    label: 'คาบ 2',         time: '09.20 - 10.10 น.' },
+    { id: 'P3',    label: 'คาบ 3',         time: '10.10 - 11.00 น.' },
+    { id: 'P4',    label: 'คาบ 4',         time: '11.00 - 11.50 น.' },
+    { id: 'LUNCH', label: 'คาบพักกลางวัน', time: '11.50 - 12.50 น.' },
+    { id: 'P5',    label: 'คาบ 5',         time: '12.50 - 13.40 น.' },
+    { id: 'P6',    label: 'คาบ 6',         time: '13.40 - 14.30 น.' },
+    { id: 'P7',    label: 'คาบ 7',         time: '14.30 - 15.20 น.' },
+    { id: 'P8',    label: 'คาบ 8',         time: '15.20 - 16.10 น.' }
+  ];
+
+  var ES_MODE_LABELS = {
+    normal: 'สอบนำเสนอรูปแบบปกติ',
+    online: 'การสอบรูปแบบออนไลน์',
+    video:  'การสอบผ่านคลิปวิดีโอ'
+  };
+
+  var esState = {
+    viewYear: new Date().getFullYear(),
+    viewMonth: new Date().getMonth(), // 0-11
+    selectedDate: null,     // 'YYYY-MM-DD'
+    selectedMode: null,     // 'normal' | 'online' | 'video'
+    selectedSlotId: null,   // 'P1'..'P8' | 'LUNCH'
+    viewScope: 'all',       // 'all' | 'selected'
+    maxPerSlot: 3,
+    timeSlots: ES_DEFAULT_SLOTS,
+    config: { teachingSchedule: {}, holidays: [], onlineMeetUrl: '' },
+    bookings: [],
+    groups: []
+  };
+
+  function esEscape_(str) {
+    if (typeof escapeHtml === 'function') return escapeHtml(str);
+    return String(str === null || str === undefined ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function esFormatYMD_(y, m0, d) {
+    return String(y) + '-' + String(m0 + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  }
+
+  function esGetTodayYMD_() {
+    var now = new Date();
+    return esFormatYMD_(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+
+  function esParseYMD_(ymd) {
+    var parts = String(ymd || '').split('-');
+    if (parts.length !== 3) return null;
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+
+  function esFormatThaiDate_(ymd) {
+    var dt = esParseYMD_(ymd);
+    if (!dt) return ymd || '-';
+    return 'วัน' + ES_THAI_DAYS[dt.getDay()] + 'ที่ ' + dt.getDate() + ' ' + ES_THAI_MONTHS[dt.getMonth()] + ' พ.ศ. ' + (dt.getFullYear() + 543);
+  }
+
+  function esFormatShortThaiDate_(ymd) {
+    var dt = esParseYMD_(ymd);
+    if (!dt) return ymd || '-';
+    return dt.getDate() + ' ' + ES_THAI_MONTHS[dt.getMonth()].substring(0, 3) + '. ' + (dt.getFullYear() + 543);
+  }
+
+  function esShowAlert_(msg, type) {
+    type = type || 'danger';
+    var box = document.getElementById('esAlertBox');
+    if (!box) return;
+    box.className = 'alert alert-' + type + ' shadow-sm';
+    box.innerText = msg;
+    box.classList.remove('hidden');
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function esHideAlert_() {
+    var box = document.getElementById('esAlertBox');
+    if (box) box.classList.add('hidden');
+  }
+
+  function openExamScheduleView() {
+    esHideAlert_();
+    var now = new Date();
+    esState.viewYear = now.getFullYear();
+    esState.viewMonth = now.getMonth();
+    esState.selectedDate = null;
+    esState.selectedMode = null;
+    esState.selectedSlotId = null;
+    esState.viewScope = 'all';
+
+    document.getElementById('esStep2ModeCard').classList.add('hidden');
+    document.getElementById('esStep3SlotCard').classList.add('hidden');
+    document.getElementById('esStep4ConfirmCard').classList.add('hidden');
+    document.getElementById('esHolidayNoticeBox').classList.add('hidden');
+
+    loadExamScheduleViewData(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function closeExamScheduleView() {
+    esHideAlert_();
+    if (typeof currentStudent !== 'undefined' && currentStudent) {
+      if (typeof renderDashboard === 'function') {
+        renderDashboard(currentStudent, currentGroup);
+        return;
+      }
+    }
+    if (typeof showSpecificSection === 'function') {
+      showSpecificSection('loginSection');
+    }
+  }
+
+  function loadExamScheduleViewData(showToast) {
+    var calBox = document.getElementById('esCalendarContainer');
+    if (calBox && !esState.bookings.length) {
+      calBox.innerHTML = '<div class="text-center py-4 text-muted">⏳ กำลังโหลดข้อมูลปฏิทินและตารางสอบ...</div>';
+    }
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (!res || !res.success) {
+          esShowAlert_((res && res.message) ? res.message : 'ไม่สามารถโหลดข้อมูลตารางนัดสอบได้', 'danger');
+          return;
+        }
+        esApplyServerData_(res);
+        if (showToast) {
+          esShowAlert_('✅ อัปเดตตารางนัดสอบล่าสุดเรียบร้อยแล้ว', 'info');
+        }
+      })
+      .withFailureHandler(function(err) {
+        esShowAlert_('เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + (err.message || err), 'danger');
+      })
+      .getExamScheduleData();
+  }
+
+  function esGetOnlineMeetUrl_() {
+    var raw = (esState.config && esState.config.onlineMeetUrl) ? String(esState.config.onlineMeetUrl).trim() : '';
+    if (!raw || /^(javascript|data|vbscript):/i.test(raw)) return '';
+    return /^https?:\/\//i.test(raw) ? raw : ('https://' + raw);
+  }
+
+  function esCopyMeetUrl() {
+    var url = esGetOnlineMeetUrl_();
+    if (!url) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function() {
+        esShowAlert_('📋 คัดลอกลิงก์ห้องสอบ Google Meet เรียบร้อยแล้ว: ' + url, 'info');
+      }).catch(function() {
+        esFallbackCopyText_(url);
+      });
+    } else {
+      esFallbackCopyText_(url);
+    }
+  }
+
+  function esFallbackCopyText_(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand('copy');
+      esShowAlert_('📋 คัดลอกลิงก์ห้องสอบ Google Meet เรียบร้อยแล้ว: ' + text, 'info');
+    } catch (e) {
+      prompt('คัดลอกลิงก์ห้องสอบ Google Meet ด้านล่าง:', text);
+    }
+    document.body.removeChild(ta);
+  }
+
+  function esRenderOnlineMeetBox_() {
+    var box = document.getElementById('esOnlineMeetBox');
+    if (!box) return;
+    if (esState.selectedMode !== 'online') {
+      box.classList.add('hidden');
+      return;
+    }
+    var url = esGetOnlineMeetUrl_();
+    if (url) {
+      box.innerHTML =
+        '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">' +
+          '<div>' +
+            '<div class="fw-bold text-primary">🎥 ห้องสอบออนไลน์ Google Meet ประจำของครูผู้สอน</div>' +
+            '<div class="small mt-1 text-break"><a href="' + esEscape_(url) + '" target="_blank" rel="noopener noreferrer" class="fw-bold text-decoration-underline">' + esEscape_(url) + '</a></div>' +
+            '<div class="small text-muted mt-1">* เข้ารอในห้องก่อนถึงคิว 5 นาที และรอครูผู้สอนกดอนุญาตเข้าห้องทีละกลุ่ม</div>' +
+          '</div>' +
+          '<div class="d-flex gap-2 flex-wrap">' +
+            '<a href="' + esEscape_(url) + '" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm fw-bold">🎥 เปิดห้อง Google Meet</a>' +
+            '<button type="button" class="btn btn-outline-primary btn-sm fw-bold" onclick="esCopyMeetUrl()">📋 คัดลอกลิงก์</button>' +
+          '</div>' +
+        '</div>';
+    } else {
+      box.innerHTML =
+        '<div class="small text-secondary">' +
+          '<strong>ℹ️ ลิงก์ห้องสอบ Google Meet:</strong> ครูผู้สอนยังไม่ได้ระบุลิงก์ห้องสอบในระบบ นักเรียนสามารถจองวันและคาบเวลาสอบไว้ก่อนได้ เมื่อครูใส่ลิงก์แล้วจะแสดงในตารางนัดสอบอัตโนมัติครับ' +
+        '</div>';
+    }
+    box.classList.remove('hidden');
+  }
+
+  function esApplyServerData_(res) {
+    var cfg = res.config || {};
+    esState.config = {
+      teachingSchedule: cfg.teachingSchedule || {},
+      holidays: Array.isArray(cfg.holidays) ? cfg.holidays : [],
+      onlineMeetUrl: String(cfg.onlineMeetUrl || '').trim()
+    };
+    esState.bookings = res.bookings || [];
+    esState.groups = res.groups || [];
+    esState.timeSlots = (res.timeSlots && res.timeSlots.length) ? res.timeSlots : ES_DEFAULT_SLOTS;
+    esState.maxPerSlot = res.maxPerSlot || 3;
+
+    esRenderMyLoggedInBookingBanner_();
+    esRenderCalendar_();
+    esPopulateRoomDropdown_();
+
+    if (esState.selectedDate) {
+      // ตรวจสอบว่าวันที่เลือกยัง valid หรือไม่
+      var hol = esFindHoliday_(esState.selectedDate);
+      if (hol) {
+        esState.selectedDate = null;
+        esState.selectedMode = null;
+        esState.selectedSlotId = null;
+        document.getElementById('esStep2ModeCard').classList.add('hidden');
+        document.getElementById('esStep3SlotCard').classList.add('hidden');
+        document.getElementById('esStep4ConfirmCard').classList.add('hidden');
+      } else if (esState.selectedMode) {
+        esRenderOnlineMeetBox_();
+        esRenderTimeSlots_();
+      }
+    }
+
+    esRenderBookingsTable_();
+  }
+
+  function esFindHoliday_(ymd) {
+    var list = (esState.config && esState.config.holidays) ? esState.config.holidays : [];
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].date) === String(ymd)) return list[i];
+    }
+    return null;
+  }
+
+  function esIsSlotBlockedByTeacher_(ymd, slotId) {
+    var dt = esParseYMD_(ymd);
+    if (!dt) return true;
+    var dow = dt.getDay(); // 1=Mon..5=Fri
+    if (dow === 0 || dow === 6) return true;
+    var sched = (esState.config && esState.config.teachingSchedule) ? esState.config.teachingSchedule : {};
+    var dayObj = sched[String(dow)] || {};
+    return Boolean(dayObj[slotId]);
+  }
+
+  function esGetBookingsForDate_(ymd) {
+    return esState.bookings.filter(function(b) { return String(b.date) === String(ymd); });
+  }
+
+  function esGetBookingsForSlot_(ymd, slotId) {
+    return esState.bookings.filter(function(b) {
+      return String(b.date) === String(ymd) && String(b.slotId) === String(slotId);
+    });
+  }
+
+  function esFindBookingByGroupId_(groupId) {
+    for (var i = 0; i < esState.bookings.length; i++) {
+      if (String(esState.bookings[i].groupId) === String(groupId)) return esState.bookings[i];
+    }
+    return null;
+  }
+
+  function esRenderMyLoggedInBookingBanner_() {
+    var banner = document.getElementById('esMyCurrentBookingBanner');
+    if (!banner) return;
+
+    var hasStudentGroup = (typeof currentStudent !== 'undefined' && currentStudent && typeof currentGroup !== 'undefined' && currentGroup && !isAdminMode);
+    if (!hasStudentGroup) {
+      banner.classList.add('hidden');
+      return;
+    }
+
+    var existing = esFindBookingByGroupId_(currentGroup.groupId);
+    if (!existing) {
+      banner.className = 'alert alert-info mb-3 shadow-sm';
+      banner.innerHTML = '<strong>📌 กลุ่มของคุณ (' + esEscape_(currentGroup.groupName) + '):</strong> ยังไม่ได้นัดหมายวันสอบเค้าโครง กรุณาเลือกวันและช่วงเวลาจากปฏิทินด้านล่าง';
+      banner.classList.remove('hidden');
+      return;
+    }
+
+    banner.className = 'alert alert-success mb-3 shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2';
+    banner.innerHTML =
+      '<div>' +
+        '<div class="fw-bold">✅ กลุ่ม "' + esEscape_(currentGroup.groupName) + '" มีคิวนัดสอบเค้าโครงแล้ว:</div>' +
+        '<div class="mt-1 small">📅 <b>' + esEscape_(esFormatThaiDate_(existing.date)) + '</b> | ⏰ <b>' + esEscape_(existing.slotLabel) + '</b> | 📝 <b>' + esEscape_(existing.modeLabel) + '</b>' +
+        (existing.bookedBy === 'teacher' ? ' <span class="badge bg-primary">ครูจัดคิวให้</span>' : '') + '</div>' +
+        '<div class="small text-muted mt-1">* หากต้องการเปลี่ยนวัน/เวลา สามารถเลือกวันใหม่ด้านล่างเพื่อย้ายคิวได้ทันที หรือกดปุ่มยกเลิกนัด</div>' +
+      '</div>' +
+      '<div class="d-flex gap-2 flex-wrap">' +
+        (existing.examMode === 'online' && esGetOnlineMeetUrl_()
+          ? '<a href="' + esEscape_(esGetOnlineMeetUrl_()) + '" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm fw-bold">🎥 เข้าห้องสอบ Google Meet</a>'
+          : '') +
+        '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="esCancelLoggedInGroupBooking()">🗑️ ยกเลิกนัดเดิม</button>' +
+      '</div>';
+    banner.classList.remove('hidden');
+  }
+
+  function esChangeMonth(delta) {
+    esState.viewMonth += delta;
+    if (esState.viewMonth < 0) {
+      esState.viewMonth = 11;
+      esState.viewYear -= 1;
+    } else if (esState.viewMonth > 11) {
+      esState.viewMonth = 0;
+      esState.viewYear += 1;
+    }
+    esRenderCalendar_();
+  }
+
+  function esRenderCalendar_() {
+    var labelEl = document.getElementById('esCalendarMonthLabel');
+    if (labelEl) {
+      labelEl.innerText = ES_THAI_MONTHS[esState.viewMonth] + ' ' + (esState.viewYear + 543);
+    }
+
+    var container = document.getElementById('esCalendarContainer');
+    if (!container) return;
+
+    var firstDayOfMonth = new Date(esState.viewYear, esState.viewMonth, 1).getDay(); // 0=Sun..6=Sat
+    var daysInMonth = new Date(esState.viewYear, esState.viewMonth + 1, 0).getDate();
+    var todayYMD = esGetTodayYMD_();
+
+    var html = '<div class="es-cal-grid mb-2">' +
+      '<div class="es-cal-weekday wk-sun">อา.</div>' +
+      '<div class="es-cal-weekday">จ.</div>' +
+      '<div class="es-cal-weekday">อ.</div>' +
+      '<div class="es-cal-weekday">พ.</div>' +
+      '<div class="es-cal-weekday">พฤ.</div>' +
+      '<div class="es-cal-weekday">ศ.</div>' +
+      '<div class="es-cal-weekday wk-sat">ส.</div>' +
+    '</div><div class="es-cal-grid">';
+
+    for (var empty = 0; empty < firstDayOfMonth; empty++) {
+      html += '<div class="es-cal-day es-day-empty"></div>';
+    }
+
+    for (var day = 1; day <= daysInMonth; day++) {
+      var ymd = esFormatYMD_(esState.viewYear, esState.viewMonth, day);
+      var dt = new Date(esState.viewYear, esState.viewMonth, day);
+      var dow = dt.getDay();
+      var isWeekend = (dow === 0 || dow === 6);
+      var isPast = (ymd < todayYMD);
+      var isToday = (ymd === todayYMD);
+      var holiday = esFindHoliday_(ymd);
+      var dayBookings = esGetBookingsForDate_(ymd);
+
+      var cls = 'es-cal-day';
+      var tagHtml = '';
+      var clickHandler = '';
+
+      if (isToday) cls += ' es-day-today';
+      if (esState.selectedDate === ymd) cls += ' es-day-selected';
+
+      if (holiday) {
+        cls += ' es-day-holiday es-day-disabled';
+        tagHtml = '<span class="es-day-tag bg-danger text-white" title="' + esEscape_(holiday.reason) + '">🚫 ' + esEscape_(holiday.reason || 'วันหยุด') + '</span>';
+        clickHandler = 'onclick="esClickHolidayDate(\'' + ymd + '\')"';
+      } else if (isWeekend) {
+        cls += ' es-day-weekend es-day-disabled';
+        tagHtml = '<span class="es-day-tag bg-light text-secondary">หยุด ส.-อา.</span>';
+      } else if (isPast) {
+        cls += ' es-day-past es-day-disabled';
+        tagHtml = dayBookings.length > 0
+          ? '<span class="es-day-tag bg-secondary-subtle text-secondary">' + dayBookings.length + ' กลุ่ม</span>'
+          : '<span class="es-day-tag text-muted">ผ่านแล้ว</span>';
+      } else {
+        // ตรวจสอบว่าวันนี้มีคาบว่างให้นักเรียนเลือกได้อย่างน้อย 1 คาบหรือไม่
+        var hasOpenSlot = false;
+        for (var s = 0; s < esState.timeSlots.length; s++) {
+          var sid = esState.timeSlots[s].id;
+          if (!esIsSlotBlockedByTeacher_(ymd, sid) && esGetBookingsForSlot_(ymd, sid).length < esState.maxPerSlot) {
+            hasOpenSlot = true;
+            break;
+          }
+        }
+        if (hasOpenSlot) {
+          tagHtml = dayBookings.length > 0
+            ? '<span class="es-day-tag bg-success-subtle text-success">จองแล้ว ' + dayBookings.length + ' กลุ่ม</span>'
+            : '<span class="es-day-tag bg-success-subtle text-success">ว่าง</span>';
+        } else {
+          tagHtml = '<span class="es-day-tag bg-warning-subtle text-dark">เต็ม/ไม่ว่าง</span>';
+        }
+        clickHandler = 'onclick="esSelectDate(\'' + ymd + '\')"';
+      }
+
+      html += '<button type="button" class="' + cls + '" ' + clickHandler + '>' +
+        '<div class="d-flex justify-content-between align-items-center w-100">' +
+          '<span class="es-day-num">' + day + '</span>' +
+          (isToday ? '<span class="badge bg-primary" style="font-size:0.65rem;">วันนี้</span>' : '') +
+        '</div>' +
+        '<div>' + tagHtml + '</div>' +
+      '</button>';
+    }
+
+    html += '</div>';
+    container.innerHTML = html;
+  }
+
+  function esClickHolidayDate(ymd) {
+    var hol = esFindHoliday_(ymd);
+    var box = document.getElementById('esHolidayNoticeBox');
+    if (box && hol) {
+      box.innerText = '🚫 ไม่สามารถนัดสอบใน' + esFormatThaiDate_(ymd) + ' ได้ เนื่องจาก: ' + (hol.reason || 'วันหยุด / มีกิจกรรมของโรงเรียน');
+      box.classList.remove('hidden');
+    }
+  }
+
+  function esSelectDate(ymd) {
+    esHideAlert_();
+    var holBox = document.getElementById('esHolidayNoticeBox');
+    if (holBox) holBox.classList.add('hidden');
+
+    esState.selectedDate = ymd;
+    esState.selectedMode = null;
+    esState.selectedSlotId = null;
+
+    esRenderCalendar_();
+
+    // เปิดขั้นตอนที่ 2: เลือกรูปแบบการสอบ
+    document.getElementById('esSelectedDateThaiText').innerText = esFormatThaiDate_(ymd);
+    document.getElementById('esStep2ModeCard').classList.remove('hidden');
+    document.getElementById('esStep3SlotCard').classList.add('hidden');
+    document.getElementById('esStep4ConfirmCard').classList.add('hidden');
+
+    // รีเซ็ตสถานะปุ่มรูปแบบการสอบ
+    ['normal', 'online', 'video'].forEach(function(m) {
+      var btn = document.getElementById('esModeBtn_' + m);
+      if (btn) btn.classList.remove('active');
+    });
+    document.getElementById('esVideoLinkBox').classList.add('hidden');
+    var omBox = document.getElementById('esOnlineMeetBox');
+    if (omBox) omBox.classList.add('hidden');
+
+    // อัปเดตตารางคิวเป็นของวันที่เลือก
+    esSetBookingsViewScope('selected');
+
+    document.getElementById('esStep2ModeCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function esSelectExamMode(modeId) {
+    esHideAlert_();
+    esState.selectedMode = modeId;
+    esState.selectedSlotId = null;
+
+    ['normal', 'online', 'video'].forEach(function(m) {
+      var btn = document.getElementById('esModeBtn_' + m);
+      if (btn) btn.classList.toggle('active', m === modeId);
+    });
+
+    var videoBox = document.getElementById('esVideoLinkBox');
+    if (videoBox) videoBox.classList.toggle('hidden', modeId !== 'video');
+    esRenderOnlineMeetBox_();
+
+    document.getElementById('esSelectedModeBadge').innerText = 'รูปแบบ: ' + (ES_MODE_LABELS[modeId] || modeId);
+    document.getElementById('esStep3SlotCard').classList.remove('hidden');
+    document.getElementById('esStep4ConfirmCard').classList.add('hidden');
+
+    esRenderTimeSlots_();
+    document.getElementById('esStep3SlotCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function esRenderTimeSlots_() {
+    var grid = document.getElementById('esTimeSlotsGrid');
+    if (!grid || !esState.selectedDate) return;
+
+    var html = '';
+    esState.timeSlots.forEach(function(slot) {
+      var isBlocked = esIsSlotBlockedByTeacher_(esState.selectedDate, slot.id);
+      var slotBookings = esGetBookingsForSlot_(esState.selectedDate, slot.id);
+      var count = slotBookings.length;
+      var isFull = count >= esState.maxPerSlot;
+      var isSelected = esState.selectedSlotId === slot.id;
+      var isDisabled = isBlocked || isFull;
+
+      var cardCls = 'es-slot-card';
+      if (slot.id === 'LUNCH') cardCls += ' slot-lunch';
+      if (isBlocked) cardCls += ' slot-blocked';
+      else if (isFull) cardCls += ' slot-full';
+      if (isSelected) cardCls += ' active';
+
+      var statusBadge = '';
+      if (isBlocked) {
+        statusBadge = '<span class="badge bg-secondary">🔒 ครูติดสอน (เฉพาะครูลงได้)</span>';
+      } else if (isFull) {
+        statusBadge = '<span class="badge bg-danger">🔴 เต็มแล้ว (' + count + '/' + esState.maxPerSlot + ' กลุ่ม)</span>';
+      } else {
+        statusBadge = '<span class="badge bg-success">🟢 ว่าง (' + count + '/' + esState.maxPerSlot + ' กลุ่ม)</span>';
+      }
+
+      var bookedChipsHtml = '';
+      if (slotBookings.length > 0) {
+        bookedChipsHtml = '<div class="mt-2 pt-1 border-top">' +
+          slotBookings.map(function(b) {
+            return '<span class="es-booked-chip">📌 ' + esEscape_(b.groupName) + (b.room ? ' (' + esEscape_(b.room) + ')' : '') + '</span>';
+          }).join('') +
+        '</div>';
+      }
+
+      html += '<div class="col-12 col-md-6 col-lg-4">' +
+        '<button type="button" class="' + cardCls + '" ' + (isDisabled ? 'disabled' : 'onclick="esSelectTimeSlot(\'' + slot.id + '\')"') + '>' +
+          '<div class="d-flex justify-content-between align-items-start gap-2 mb-1">' +
+            '<div>' +
+              '<div class="fw-bold text-dark">' + esEscape_(slot.label) + '</div>' +
+              '<div class="small text-muted">⏰ ' + esEscape_(slot.time) + '</div>' +
+            '</div>' +
+            statusBadge +
+          '</div>' +
+          bookedChipsHtml +
+        '</button>' +
+      '</div>';
+    });
+
+    grid.innerHTML = html;
+  }
+
+  function esSelectTimeSlot(slotId) {
+    esHideAlert_();
+    esState.selectedSlotId = slotId;
+    esRenderTimeSlots_();
+
+    var slotObj = esState.timeSlots.find(function(s) { return s.id === slotId; });
+    document.getElementById('esSummaryDate').innerText = esFormatThaiDate_(esState.selectedDate);
+    document.getElementById('esSummaryMode').innerText = ES_MODE_LABELS[esState.selectedMode] || '-';
+    document.getElementById('esSummarySlot').innerText = slotObj ? (slotObj.label + ' (' + slotObj.time + ')') : slotId;
+
+    var sumMeetRow = document.getElementById('esSummaryMeetRow');
+    if (sumMeetRow) {
+      var meetUrl = esGetOnlineMeetUrl_();
+      if (esState.selectedMode === 'online' && meetUrl) {
+        sumMeetRow.innerHTML = '<strong>🎥 ลิงก์ห้องสอบ Google Meet:</strong> <a href="' + esEscape_(meetUrl) + '" target="_blank" rel="noopener noreferrer" class="fw-bold text-primary text-break">' + esEscape_(meetUrl) + '</a>';
+        sumMeetRow.classList.remove('hidden');
+      } else {
+        sumMeetRow.classList.add('hidden');
+      }
+    }
+
+    // ตรวจสอบว่าผู้ใช้ล็อกอินด้วยบัญชีนักเรียนที่มีกลุ่มอยู่แล้วหรือไม่
+    var hasStudentGroup = (typeof currentStudent !== 'undefined' && currentStudent && typeof currentGroup !== 'undefined' && currentGroup && !isAdminMode);
+    var loggedBox = document.getElementById('esLoggedInGroupBox');
+    var guestBox = document.getElementById('esGuestGroupBox');
+
+    if (hasStudentGroup) {
+      loggedBox.classList.remove('hidden');
+      guestBox.classList.add('hidden');
+      document.getElementById('esLoggedInGroupText').innerHTML =
+        '<strong>กลุ่ม:</strong> ' + esEscape_(currentGroup.groupName) + ' | <strong>โครงงาน:</strong> ' + esEscape_(currentGroup.projectTitle || '(ยังไม่ระบุชื่อโครงงาน)');
+    } else {
+      loggedBox.classList.add('hidden');
+      guestBox.classList.remove('hidden');
+      esPopulateRoomDropdown_();
+    }
+
+    document.getElementById('esStep4ConfirmCard').classList.remove('hidden');
+    document.getElementById('esStep4ConfirmCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function esPopulateRoomDropdown_() {
+    var roomSel = document.getElementById('esRoomFilterSelect');
+    if (!roomSel) return;
+    var prevRoom = roomSel.value || 'ALL';
+    var rooms = {};
+    esState.groups.forEach(function(g) {
+      var r = g.room || 'ไม่ระบุห้อง';
+      rooms[r] = (rooms[r] || 0) + 1;
+    });
+    var sorted = Object.keys(rooms).sort();
+    roomSel.innerHTML = '<option value="ALL">-- แสดงทุกห้องเรียน (' + esState.groups.length + ' กลุ่ม) --</option>';
+    sorted.forEach(function(r) {
+      roomSel.innerHTML += '<option value="' + esEscape_(r) + '"' + (r === prevRoom ? ' selected' : '') + '>ห้อง ' + esEscape_(r) + ' (' + rooms[r] + ' กลุ่ม)</option>';
+    });
+    esPopulateGroupDropdown();
+  }
+
+  function esPopulateGroupDropdown() {
+    var roomSel = document.getElementById('esRoomFilterSelect');
+    var grpSel = document.getElementById('esGroupSelect');
+    if (!grpSel) return;
+    var roomVal = roomSel ? roomSel.value : 'ALL';
+    var prevGrp = grpSel.value || '';
+
+    var filtered = esState.groups.filter(function(g) {
+      if (roomVal === 'ALL') return true;
+      return (g.room || 'ไม่ระบุห้อง') === roomVal;
+    });
+
+    grpSel.innerHTML = '<option value="">-- กรุณาเลือกกลุ่มของคุณ --</option>';
+    filtered.forEach(function(g) {
+      var existing = esFindBookingByGroupId_(g.groupId);
+      var suffix = existing ? (' [มีนัดแล้ว: ' + esFormatShortThaiDate_(existing.date) + ' ' + existing.slotLabel + ']') : '';
+      grpSel.innerHTML += '<option value="' + esEscape_(g.groupId) + '"' + (g.groupId === prevGrp ? ' selected' : '') + '>' +
+        esEscape_(g.groupName) + ' (ห้อง ' + esEscape_(g.room || '-') + ')' + esEscape_(suffix) +
+      '</option>';
+    });
+    esOnGuestGroupChange();
+  }
+
+  function esOnGuestGroupChange() {
+    var grpSel = document.getElementById('esGroupSelect');
+    var infoBox = document.getElementById('esGuestExistingInfo');
+    if (!grpSel || !infoBox) return;
+    var gid = grpSel.value;
+    if (!gid) {
+      infoBox.classList.add('hidden');
+      return;
+    }
+    var existing = esFindBookingByGroupId_(gid);
+    if (!existing) {
+      infoBox.classList.add('hidden');
+      return;
+    }
+    infoBox.innerHTML =
+      '<div class="alert alert-warning py-2 px-3 mb-0 small d-flex justify-content-between align-items-center flex-wrap gap-2">' +
+        '<span>⚠️ กลุ่มนี้มีคิวนัดเดิมอยู่แล้ว: <b>' + esEscape_(esFormatThaiDate_(existing.date)) + '</b> (' + esEscape_(existing.slotLabel) + ' - ' + esEscape_(existing.modeLabel) + ') หากกดยืนยันจะเป็นการย้ายคิวไปยังวันเวลาใหม่</span>' +
+        '<div class="d-flex gap-2 flex-wrap">' +
+          (existing.examMode === 'online' && esGetOnlineMeetUrl_()
+            ? '<a href="' + esEscape_(esGetOnlineMeetUrl_()) + '" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm fw-bold">🎥 เข้าห้อง Google Meet</a>'
+            : '') +
+          '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="esCancelGuestGroupBooking()">🗑️ ยกเลิกนัดเดิม</button>' +
+        '</div>' +
+      '</div>';
+    infoBox.classList.remove('hidden');
+  }
+
+  function esSubmitStudentBooking() {
+    esHideAlert_();
+    if (!esState.selectedDate || !esState.selectedMode || !esState.selectedSlotId) {
+      esShowAlert_('กรุณาเลือกวันที่ รูปแบบการสอบ และช่วงเวลาให้ครบถ้วนครับ', 'warning');
+      return;
+    }
+
+    var hasStudentGroup = (typeof currentStudent !== 'undefined' && currentStudent && typeof currentGroup !== 'undefined' && currentGroup && !isAdminMode);
+    var groupId = '';
+    var groupPass = '';
+    var studentId = '';
+
+    if (hasStudentGroup) {
+      groupId = currentGroup.groupId;
+      studentId = currentStudent.studentId;
+    } else {
+      groupId = (document.getElementById('esGroupSelect').value || '').trim();
+      groupPass = (document.getElementById('esGroupPassInput').value || '').trim();
+      if (!groupId) {
+        esShowAlert_('กรุณาเลือกกลุ่มโครงงานของคุณก่อนกดยืนยันครับ', 'warning');
+        return;
+      }
+      if (!groupPass) {
+        esShowAlert_('กรุณากรอกรหัสผ่านประจำกลุ่มเพื่อยืนยันตัวตนครับ', 'warning');
+        return;
+      }
+    }
+
+    var noteParts = [];
+    if (esState.selectedMode === 'video') {
+      var vUrl = (document.getElementById('esVideoUrlInput').value || '').trim();
+      if (vUrl) noteParts.push('ลิงก์คลิป: ' + vUrl);
+    }
+    var extraNote = (document.getElementById('esStudentNoteInput').value || '').trim();
+    if (extraNote) noteParts.push(extraNote);
+
+    var btn = document.getElementById('esConfirmBookBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerText = '⏳ กำลังบันทึกการนัดสอบ...';
+    }
+
+    var payload = {
+      groupId: groupId,
+      groupPass: groupPass,
+      studentId: studentId,
+      date: esState.selectedDate,
+      slotId: esState.selectedSlotId,
+      examMode: esState.selectedMode,
+      note: noteParts.join(' | ')
+    };
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = '✅ ยืนยันการนัดสอบเค้าโครง';
+        }
+        if (res && res.success) {
+          if (res.data) esApplyServerData_(res.data);
+          var passEl = document.getElementById('esGroupPassInput');
+          if (passEl) passEl.value = '';
+          esShowAlert_(res.message || 'บันทึกการนัดสอบเค้าโครงเรียบร้อยแล้ว!', 'success');
+        } else {
+          esShowAlert_((res && res.message) ? res.message : 'ไม่สามารถบันทึกการนัดสอบได้', 'danger');
+        }
+      })
+      .withFailureHandler(function(err) {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = '✅ ยืนยันการนัดสอบเค้าโครง';
+        }
+        esShowAlert_('เกิดข้อผิดพลาด: ' + (err.message || err), 'danger');
+      })
+      .bookExamSlotByStudent(payload);
+  }
+
+  function esCancelLoggedInGroupBooking() {
+    if (!currentGroup || !currentStudent) return;
+    if (!confirm('ยืนยันการยกเลิกคิวนัดสอบเค้าโครงของกลุ่ม "' + currentGroup.groupName + '" ใช่หรือไม่?')) return;
+    esExecuteCancelBooking_(currentGroup.groupId, currentStudent.studentId, true);
+  }
+
+  function esCancelGuestGroupBooking() {
+    var gid = (document.getElementById('esGroupSelect').value || '').trim();
+    var gPass = (document.getElementById('esGroupPassInput').value || '').trim();
+    if (!gid) return;
+    if (!gPass) {
+      esShowAlert_('กรุณากรอกรหัสผ่านประจำกลุ่มในช่องด้านบนก่อนกดยกเลิกนัดครับ', 'warning');
+      return;
+    }
+    if (!confirm('ยืนยันการยกเลิกคิวนัดสอบเดิมของกลุ่มนี้ใช่หรือไม่?')) return;
+    esExecuteCancelBooking_(gid, gPass, false);
+  }
+
+  function esExecuteCancelBooking_(groupId, authSecret, isLoggedInStudent) {
+    esHideAlert_();
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.success) {
+          if (res.data) esApplyServerData_(res.data);
+          esShowAlert_(res.message || 'ยกเลิกนัดสอบเรียบร้อยแล้ว', 'warning');
+        } else {
+          esShowAlert_((res && res.message) ? res.message : 'ไม่สามารถยกเลิกนัดสอบได้', 'danger');
+        }
+      })
+      .withFailureHandler(function(err) {
+        esShowAlert_('เกิดข้อผิดพลาด: ' + (err.message || err), 'danger');
+      })
+      .cancelExamSlotByStudent(groupId, authSecret, isLoggedInStudent);
+  }
+
+  function esSetBookingsViewScope(scope) {
+    esState.viewScope = scope;
+    var btnSel = document.getElementById('esScopeSelectedBtn');
+    var btnAll = document.getElementById('esScopeAllBtn');
+    if (btnSel && btnAll) {
+      btnSel.className = (scope === 'selected') ? 'btn btn-success' : 'btn btn-outline-success';
+      btnAll.className = (scope === 'all') ? 'btn btn-success' : 'btn btn-outline-success';
+    }
+    esRenderBookingsTable_();
+  }
+
+  function esRenderBookingsTable_() {
+    var tbody = document.getElementById('esBookingsTableBody');
+    var scopeSpan = document.getElementById('esBookingsTableScope');
+    if (!tbody) return;
+
+    var list = esState.bookings.slice();
+    if (esState.viewScope === 'selected' && esState.selectedDate) {
+      list = list.filter(function(b) { return String(b.date) === String(esState.selectedDate); });
+      if (scopeSpan) scopeSpan.innerText = '(' + esFormatShortThaiDate_(esState.selectedDate) + ')';
+    } else {
+      if (scopeSpan) scopeSpan.innerText = '(ทั้งหมด ' + list.length + ' กลุ่ม)';
+    }
+
+    var slotOrder = {};
+    esState.timeSlots.forEach(function(s, idx) { slotOrder[s.id] = idx; });
+
+    list.sort(function(a, b) {
+      if (a.date !== b.date) return String(a.date).localeCompare(String(b.date));
+      return (slotOrder[a.slotId] || 0) - (slotOrder[b.slotId] || 0);
+    });
+
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">ยังไม่มีรายการนัดสอบในช่วงเวลานี้</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(function(b) {
+      var modeBadgeCls = b.examMode === 'online' ? 'bg-info text-dark' : (b.examMode === 'video' ? 'bg-warning text-dark' : 'bg-success');
+      var whoBadge = b.bookedBy === 'teacher'
+        ? '<span class="badge bg-primary">ครูจัดให้</span>'
+        : '<span class="badge bg-secondary">นักเรียนจอง</span>';
+      return '<tr>' +
+        '<td class="text-center fw-semibold">' + esEscape_(esFormatShortThaiDate_(b.date)) + '</td>' +
+        '<td class="text-center">' + esEscape_(b.slotLabel) + '</td>' +
+        '<td><strong>' + esEscape_(b.groupName) + '</strong> <span class="text-muted">(ห้อง ' + esEscape_(b.room || '-') + ')</span>' +
+          '<div class="text-muted" style="font-size:0.78rem;">' + esEscape_(b.projectTitle || '-') + '</div></td>' +
+        '<td class="text-center"><span class="badge ' + modeBadgeCls + '">' + esEscape_(b.modeLabel) + '</span>' +
+          (b.examMode === 'online' && esGetOnlineMeetUrl_()
+            ? '<div class="mt-1"><a href="' + esEscape_(esGetOnlineMeetUrl_()) + '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm py-0 px-2 fw-bold" style="font-size:0.75rem;">🎥 เข้าห้อง Meet</a></div>'
+            : '') +
+        '</td>' +
+        '<td class="text-center">' + whoBadge + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+</script>
