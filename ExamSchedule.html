@@ -277,6 +277,9 @@
       </div>
     </div>
 
+    <!-- กล่องแสดงลิงก์ห้องสอบ Google Meet ประจำของครูอัตโนมัติเมื่อเลือกรูปแบบที่ 2 (ออนไลน์) -->
+    <div id="esOnlineMeetBox" class="mt-3 p-3 rounded border hidden" style="background:#eef6ff; border-color:#93c5fd !important;"></div>
+
     <!-- ช่องเสริมสำหรับแนบลิงก์คลิปเมื่อเลือกรูปแบบที่ 3 -->
     <div id="esVideoLinkBox" class="mt-3 p-3 bg-light rounded border hidden">
       <label class="form-label fw-bold text-primary mb-1">🔗 ลิงก์คลิปวิดีโอนำเสนอ (YouTube / Google Drive) — ใส่ตอนนี้หรือส่งภายหลังได้</label>
@@ -316,6 +319,7 @@
         <div class="col-12 col-md-4"><strong>📝 รูปแบบการสอบ:</strong> <span id="esSummaryMode" class="text-primary fw-bold">-</span></div>
         <div class="col-12 col-md-4"><strong>⏰ ช่วงเวลา:</strong> <span id="esSummarySlot" class="text-danger fw-bold">-</span></div>
       </div>
+      <div id="esSummaryMeetRow" class="mt-2 pt-2 border-top small hidden"></div>
     </div>
 
     <!-- กรณีล็อกอินแล้วและมีกลุ่ม -->
@@ -418,7 +422,7 @@
     viewScope: 'all',       // 'all' | 'selected'
     maxPerSlot: 3,
     timeSlots: ES_DEFAULT_SLOTS,
-    config: { teachingSchedule: {}, holidays: [] },
+    config: { teachingSchedule: {}, holidays: [], onlineMeetUrl: '' },
     bookings: [],
     groups: []
   };
@@ -526,8 +530,80 @@
       .getExamScheduleData();
   }
 
+  function esGetOnlineMeetUrl_() {
+    var raw = (esState.config && esState.config.onlineMeetUrl) ? String(esState.config.onlineMeetUrl).trim() : '';
+    if (!raw || /^(javascript|data|vbscript):/i.test(raw)) return '';
+    return /^https?:\/\//i.test(raw) ? raw : ('https://' + raw);
+  }
+
+  function esCopyMeetUrl() {
+    var url = esGetOnlineMeetUrl_();
+    if (!url) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function() {
+        esShowAlert_('📋 คัดลอกลิงก์ห้องสอบ Google Meet เรียบร้อยแล้ว: ' + url, 'info');
+      }).catch(function() {
+        esFallbackCopyText_(url);
+      });
+    } else {
+      esFallbackCopyText_(url);
+    }
+  }
+
+  function esFallbackCopyText_(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand('copy');
+      esShowAlert_('📋 คัดลอกลิงก์ห้องสอบ Google Meet เรียบร้อยแล้ว: ' + text, 'info');
+    } catch (e) {
+      prompt('คัดลอกลิงก์ห้องสอบ Google Meet ด้านล่าง:', text);
+    }
+    document.body.removeChild(ta);
+  }
+
+  function esRenderOnlineMeetBox_() {
+    var box = document.getElementById('esOnlineMeetBox');
+    if (!box) return;
+    if (esState.selectedMode !== 'online') {
+      box.classList.add('hidden');
+      return;
+    }
+    var url = esGetOnlineMeetUrl_();
+    if (url) {
+      box.innerHTML =
+        '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">' +
+          '<div>' +
+            '<div class="fw-bold text-primary">🎥 ห้องสอบออนไลน์ Google Meet ประจำของครูผู้สอน</div>' +
+            '<div class="small mt-1 text-break"><a href="' + esEscape_(url) + '" target="_blank" rel="noopener noreferrer" class="fw-bold text-decoration-underline">' + esEscape_(url) + '</a></div>' +
+            '<div class="small text-muted mt-1">* เข้ารอในห้องก่อนถึงคิว 5 นาที และรอครูผู้สอนกดอนุญาตเข้าห้องทีละกลุ่ม</div>' +
+          '</div>' +
+          '<div class="d-flex gap-2 flex-wrap">' +
+            '<a href="' + esEscape_(url) + '" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm fw-bold">🎥 เปิดห้อง Google Meet</a>' +
+            '<button type="button" class="btn btn-outline-primary btn-sm fw-bold" onclick="esCopyMeetUrl()">📋 คัดลอกลิงก์</button>' +
+          '</div>' +
+        '</div>';
+    } else {
+      box.innerHTML =
+        '<div class="small text-secondary">' +
+          '<strong>ℹ️ ลิงก์ห้องสอบ Google Meet:</strong> ครูผู้สอนยังไม่ได้ระบุลิงก์ห้องสอบในระบบ นักเรียนสามารถจองวันและคาบเวลาสอบไว้ก่อนได้ เมื่อครูใส่ลิงก์แล้วจะแสดงในตารางนัดสอบอัตโนมัติครับ' +
+        '</div>';
+    }
+    box.classList.remove('hidden');
+  }
+
   function esApplyServerData_(res) {
-    esState.config = res.config || { teachingSchedule: {}, holidays: [] };
+    var cfg = res.config || {};
+    esState.config = {
+      teachingSchedule: cfg.teachingSchedule || {},
+      holidays: Array.isArray(cfg.holidays) ? cfg.holidays : [],
+      onlineMeetUrl: String(cfg.onlineMeetUrl || '').trim()
+    };
     esState.bookings = res.bookings || [];
     esState.groups = res.groups || [];
     esState.timeSlots = (res.timeSlots && res.timeSlots.length) ? res.timeSlots : ES_DEFAULT_SLOTS;
@@ -548,6 +624,7 @@
         document.getElementById('esStep3SlotCard').classList.add('hidden');
         document.getElementById('esStep4ConfirmCard').classList.add('hidden');
       } else if (esState.selectedMode) {
+        esRenderOnlineMeetBox_();
         esRenderTimeSlots_();
       }
     }
@@ -616,7 +693,12 @@
         (existing.bookedBy === 'teacher' ? ' <span class="badge bg-primary">ครูจัดคิวให้</span>' : '') + '</div>' +
         '<div class="small text-muted mt-1">* หากต้องการเปลี่ยนวัน/เวลา สามารถเลือกวันใหม่ด้านล่างเพื่อย้ายคิวได้ทันที หรือกดปุ่มยกเลิกนัด</div>' +
       '</div>' +
-      '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="esCancelLoggedInGroupBooking()">🗑️ ยกเลิกนัดเดิม</button>';
+      '<div class="d-flex gap-2 flex-wrap">' +
+        (existing.examMode === 'online' && esGetOnlineMeetUrl_()
+          ? '<a href="' + esEscape_(esGetOnlineMeetUrl_()) + '" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm fw-bold">🎥 เข้าห้องสอบ Google Meet</a>'
+          : '') +
+        '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="esCancelLoggedInGroupBooking()">🗑️ ยกเลิกนัดเดิม</button>' +
+      '</div>';
     banner.classList.remove('hidden');
   }
 
@@ -753,6 +835,8 @@
       if (btn) btn.classList.remove('active');
     });
     document.getElementById('esVideoLinkBox').classList.add('hidden');
+    var omBox = document.getElementById('esOnlineMeetBox');
+    if (omBox) omBox.classList.add('hidden');
 
     // อัปเดตตารางคิวเป็นของวันที่เลือก
     esSetBookingsViewScope('selected');
@@ -772,6 +856,7 @@
 
     var videoBox = document.getElementById('esVideoLinkBox');
     if (videoBox) videoBox.classList.toggle('hidden', modeId !== 'video');
+    esRenderOnlineMeetBox_();
 
     document.getElementById('esSelectedModeBadge').innerText = 'รูปแบบ: ' + (ES_MODE_LABELS[modeId] || modeId);
     document.getElementById('esStep3SlotCard').classList.remove('hidden');
@@ -844,6 +929,17 @@
     document.getElementById('esSummaryDate').innerText = esFormatThaiDate_(esState.selectedDate);
     document.getElementById('esSummaryMode').innerText = ES_MODE_LABELS[esState.selectedMode] || '-';
     document.getElementById('esSummarySlot').innerText = slotObj ? (slotObj.label + ' (' + slotObj.time + ')') : slotId;
+
+    var sumMeetRow = document.getElementById('esSummaryMeetRow');
+    if (sumMeetRow) {
+      var meetUrl = esGetOnlineMeetUrl_();
+      if (esState.selectedMode === 'online' && meetUrl) {
+        sumMeetRow.innerHTML = '<strong>🎥 ลิงก์ห้องสอบ Google Meet:</strong> <a href="' + esEscape_(meetUrl) + '" target="_blank" rel="noopener noreferrer" class="fw-bold text-primary text-break">' + esEscape_(meetUrl) + '</a>';
+        sumMeetRow.classList.remove('hidden');
+      } else {
+        sumMeetRow.classList.add('hidden');
+      }
+    }
 
     // ตรวจสอบว่าผู้ใช้ล็อกอินด้วยบัญชีนักเรียนที่มีกลุ่มอยู่แล้วหรือไม่
     var hasStudentGroup = (typeof currentStudent !== 'undefined' && currentStudent && typeof currentGroup !== 'undefined' && currentGroup && !isAdminMode);
@@ -922,7 +1018,12 @@
     infoBox.innerHTML =
       '<div class="alert alert-warning py-2 px-3 mb-0 small d-flex justify-content-between align-items-center flex-wrap gap-2">' +
         '<span>⚠️ กลุ่มนี้มีคิวนัดเดิมอยู่แล้ว: <b>' + esEscape_(esFormatThaiDate_(existing.date)) + '</b> (' + esEscape_(existing.slotLabel) + ' - ' + esEscape_(existing.modeLabel) + ') หากกดยืนยันจะเป็นการย้ายคิวไปยังวันเวลาใหม่</span>' +
-        '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="esCancelGuestGroupBooking()">🗑️ ยกเลิกนัดเดิม</button>' +
+        '<div class="d-flex gap-2 flex-wrap">' +
+          (existing.examMode === 'online' && esGetOnlineMeetUrl_()
+            ? '<a href="' + esEscape_(esGetOnlineMeetUrl_()) + '" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm fw-bold">🎥 เข้าห้อง Google Meet</a>'
+            : '') +
+          '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="esCancelGuestGroupBooking()">🗑️ ยกเลิกนัดเดิม</button>' +
+        '</div>' +
       '</div>';
     infoBox.classList.remove('hidden');
   }
@@ -1086,7 +1187,11 @@
         '<td class="text-center">' + esEscape_(b.slotLabel) + '</td>' +
         '<td><strong>' + esEscape_(b.groupName) + '</strong> <span class="text-muted">(ห้อง ' + esEscape_(b.room || '-') + ')</span>' +
           '<div class="text-muted" style="font-size:0.78rem;">' + esEscape_(b.projectTitle || '-') + '</div></td>' +
-        '<td class="text-center"><span class="badge ' + modeBadgeCls + '">' + esEscape_(b.modeLabel) + '</span></td>' +
+        '<td class="text-center"><span class="badge ' + modeBadgeCls + '">' + esEscape_(b.modeLabel) + '</span>' +
+          (b.examMode === 'online' && esGetOnlineMeetUrl_()
+            ? '<div class="mt-1"><a href="' + esEscape_(esGetOnlineMeetUrl_()) + '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm py-0 px-2 fw-bold" style="font-size:0.75rem;">🎥 เข้าห้อง Meet</a></div>'
+            : '') +
+        '</td>' +
         '<td class="text-center">' + whoBadge + '</td>' +
       '</tr>';
     }).join('');
