@@ -88,6 +88,22 @@
     height: 1.65em;
     cursor: pointer;
   }
+  .tce-filter-box {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  .tce-filter-box .form-control,
+  .tce-filter-box .form-select {
+    font-size: 0.9rem !important;
+    min-height: 38px;
+    padding: 6px 10px;
+  }
+  .tce-row-graded {
+    background-color: #f0fdf4 !important;
+  }
 </style>
 
 <!-- เก็บหน้าต่างตั้งค่าไว้ใน <template> เพื่อไม่ให้แสดงในหน้านักเรียน 100% -->
@@ -95,20 +111,23 @@
   <div class="card tce-card mb-4 shadow-sm" id="examScheduleConfigSection">
     <div class="card-header tce-header d-flex justify-content-between align-items-center flex-wrap gap-2 py-3" onclick="tceTogglePanelBody()">
       <div>
-        <h6 class="fw-bold m-0">📅 ตั้งค่าการนัดสอบเค้าโครง (นอกเวลา) & จัดตารางสอบรายกลุ่ม (คลิกเพื่อพับเก็บ/ขยาย)</h6>
+        <h6 class="fw-bold m-0">📅 ตั้งค่าการนัดสอบเค้าโครง (นอกเวลา) & จัดตารางสอบรายกลุ่ม</h6>
         <div class="small text-light mt-1">
           กำหนดตารางสอน จ.–ศ. (คาบ 1–8 + พักกลางวัน) | ตั้งวันหยุด/กิจกรรม | ครูลงคิวสอบให้กลุ่มเองได้ทุกคาบ (สูงสุด 3 กลุ่ม/คาบ)
         </div>
       </div>
-      <div class="d-flex gap-2 align-items-center">
+      <div class="d-flex gap-2 align-items-center flex-wrap">
         <span id="tceTotalBookedBadge" class="badge bg-warning text-dark">นัดสอบแล้ว 0 กลุ่ม</span>
         <button type="button" class="btn btn-light btn-sm fw-bold text-dark" onclick="event.stopPropagation(); loadTeacherExamScheduleConfig(true);">
           🔄 รีเฟรช
         </button>
+        <button type="button" id="tceTogglePanelBtn" class="btn btn-warning btn-sm fw-bold text-dark" onclick="event.stopPropagation(); tceTogglePanelBody();">
+          ▼ ขยาย
+        </button>
       </div>
     </div>
 
-    <div id="tcePanelBody" class="card-body">
+    <div id="tcePanelBody" class="card-body hidden">
       <div id="tceAlertBox" class="alert hidden mb-3" role="alert"></div>
 
       <!-- กล่องเปิด/ปิด การแสดงปุ่ม "📅 นัดสอบเค้าโครง (นอกเวลา)" บนหน้าแรก -->
@@ -316,12 +335,53 @@
           </div>
         </div>
 
-        <!-- ส่วนที่ 3.2: ตารางคิวนัดสอบทั้งหมด -->
+        <!-- ส่วนที่ 3.2: ตารางคิวนัดสอบทั้งหมด พร้อมตัวกรองและปุ่มประเมินคะแนนสอบเค้าโครง -->
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
           <h6 class="fw-bold text-dark m-0">📋 ตารางคิวนัดสอบเค้าโครงทั้งหมด</h6>
-          <div class="d-flex gap-2 flex-wrap align-items-center">
-            <input type="date" id="tceFilterBookingDate" class="form-control form-control-sm" style="width:auto; min-height:36px;" onchange="tceRenderBookingsTable()">
-            <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" onclick="document.getElementById('tceFilterBookingDate').value=''; tceRenderBookingsTable();">แสดงทุกวัน</button>
+          <div id="tceBookingsSummaryBadges" class="d-flex gap-2 flex-wrap align-items-center">
+            <span class="badge bg-secondary px-2 py-1">ทั้งหมด 0 กลุ่ม</span>
+          </div>
+        </div>
+
+        <!-- แถบตัวกรองข้อมูลตารางคิวนัดสอบ -->
+        <div class="tce-filter-box shadow-sm">
+          <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-4 col-lg-2">
+              <label class="form-label small fw-bold text-dark mb-1">📅 วันที่สอบ</label>
+              <input type="date" id="tceFilterBookingDate" class="form-control form-control-sm" onchange="tceRenderBookingsTable()">
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+              <label class="form-label small fw-bold text-primary mb-1">📝 ประเภทการสอบ</label>
+              <select id="tceFilterExamMode" class="form-select form-select-sm" onchange="tceRenderBookingsTable()">
+                <option value="ALL">ทุกประเภทการสอบ</option>
+                <option value="normal">🎤 รูปแบบปกติ</option>
+                <option value="online">💻 รูปแบบออนไลน์</option>
+                <option value="video">🎬 ผ่านคลิปวิดีโอ</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+              <label class="form-label small fw-bold text-success mb-1">🏫 ห้องเรียน</label>
+              <select id="tceFilterRoom" class="form-select form-select-sm" onchange="tceRenderBookingsTable()">
+                <option value="ALL">ทุกห้องเรียน</option>
+              </select>
+            </div>
+            <div class="col-6 col-md-4 col-lg-2">
+              <label class="form-label small fw-bold text-warning-emphasis mb-1">📊 สถานะคะแนน</label>
+              <select id="tceFilterGradedStatus" class="form-select form-select-sm" onchange="tceRenderBookingsTable()">
+                <option value="ALL">ทุกสถานะคะแนน</option>
+                <option value="UNGRADED">⏳ ยังไม่ได้ให้คะแนน</option>
+                <option value="GRADED">✅ ให้คะแนนแล้ว</option>
+              </select>
+            </div>
+            <div class="col-8 col-md-5 col-lg-3">
+              <label class="form-label small fw-bold text-secondary mb-1">🔍 ค้นหากลุ่ม / ชื่อโครงงาน</label>
+              <input type="text" id="tceFilterSearchText" class="form-control form-control-sm" placeholder="พิมพ์ชื่อกลุ่มหรือชื่อโครงงาน..." oninput="tceRenderBookingsTable()">
+            </div>
+            <div class="col-4 col-md-3 col-lg-1">
+              <button type="button" class="btn btn-outline-secondary btn-sm w-100 fw-bold" style="min-height: 38px;" onclick="tceResetBookingFilters()" title="ล้างตัวกรองทั้งหมด">
+                🔄 ล้าง
+              </button>
+            </div>
           </div>
         </div>
 
@@ -329,17 +389,18 @@
           <table class="table table-bordered table-hover align-middle bg-white mb-0 small">
             <thead class="table-dark text-center">
               <tr>
-                <th style="width: 15%;">วันที่สอบ</th>
-                <th style="width: 17%;">คาบ / เวลา</th>
+                <th style="width: 13%;">วันที่สอบ</th>
+                <th style="width: 14%;">คาบ / เวลา</th>
                 <th>กลุ่ม / ห้อง / โครงงาน</th>
-                <th style="width: 16%;">รูปแบบการสอบ</th>
-                <th style="width: 15%;">หมายเหตุ / คลิป</th>
-                <th style="width: 11%;">ผู้ลงคิว</th>
-                <th style="width: 10%;">จัดการ</th>
+                <th style="width: 13%;">รูปแบบการสอบ</th>
+                <th style="width: 14%;">ประเมินสอบเค้าโครง (20)</th>
+                <th style="width: 13%;">หมายเหตุ / คลิป</th>
+                <th style="width: 9%;">ผู้ลงคิว</th>
+                <th style="width: 7%;">จัดการ</th>
               </tr>
             </thead>
             <tbody id="tceAllBookingsBody">
-              <tr><td colspan="7" class="text-center text-muted py-3">ยังไม่มีรายการนัดสอบในระบบ</td></tr>
+              <tr><td colspan="8" class="text-center text-muted py-3">ยังไม่มีรายการนัดสอบในระบบ</td></tr>
             </tbody>
           </table>
         </div>
@@ -418,7 +479,11 @@
 
   function tceTogglePanelBody() {
     var body = document.getElementById('tcePanelBody');
-    if (body) body.classList.toggle('hidden');
+    var btn = document.getElementById('tceTogglePanelBtn');
+    if (!body) return;
+    body.classList.toggle('hidden');
+    var isHidden = body.classList.contains('hidden');
+    if (btn) btn.innerText = isHidden ? '▼ ขยาย' : '▲ ย่อ';
   }
 
   function tceSwitchTab(tabName) {
@@ -502,6 +567,7 @@
     tceRenderTimetable_();
     tceRenderHolidaysTable_();
     tcePopulateManualRoomDropdown_();
+    tcePopulateBookingRoomFilter_();
     tceRefreshManualSlotDropdown();
     tceRenderBookingsTable();
   }
@@ -890,15 +956,107 @@
       });
   }
 
+  function tcePopulateBookingRoomFilter_() {
+    var sel = document.getElementById('tceFilterRoom');
+    if (!sel) return;
+    var prev = sel.value || 'ALL';
+    var rooms = {};
+    (tceState.bookings || []).forEach(function(b) {
+      var r = (b.room && String(b.room).trim()) ? String(b.room).trim() : 'ไม่ระบุห้อง';
+      rooms[r] = (rooms[r] || 0) + 1;
+    });
+    (tceState.groups || []).forEach(function(g) {
+      var r = (g.room && String(g.room).trim()) ? String(g.room).trim() : 'ไม่ระบุห้อง';
+      if (rooms[r] === undefined) rooms[r] = 0;
+    });
+    var sorted = Object.keys(rooms).sort(function(a, b) {
+      return a.localeCompare(b, 'th', { numeric: true });
+    });
+    sel.innerHTML = '<option value="ALL">ทุกห้องเรียน</option>';
+    sorted.forEach(function(r) {
+      var countText = rooms[r] > 0 ? (' (' + rooms[r] + ' คิว)') : '';
+      sel.innerHTML += '<option value="' + tceEscape_(r) + '"' + (r === prev ? ' selected' : '') + '>ห้อง ' + tceEscape_(r) + countText + '</option>';
+    });
+  }
+
+  function tceGetGroupScore4Status_(groupId) {
+    var gid = String(groupId || '').trim();
+    var allMap = window.__teacherAllGroupsMap || {};
+    var curMap = window.__teacherGroupsMap || {};
+    var grp = allMap[gid] || curMap[gid] || null;
+    if (grp && grp.scores && grp.scores.score4 !== '' && grp.scores.score4 !== undefined && grp.scores.score4 !== null) {
+      return {
+        isGraded: true,
+        isPendingSave: false,
+        score4: Number(grp.scores.score4)
+      };
+    }
+    var pendingMap = window.__teacherPendingScore4 || {};
+    if (pendingMap[gid] !== undefined && pendingMap[gid] !== '') {
+      return {
+        isGraded: false,
+        isPendingSave: true,
+        score4: Number(pendingMap[gid])
+      };
+    }
+    return { isGraded: false, isPendingSave: false, score4: null };
+  }
+
+  function tceOpenRubricFromBooking(groupId) {
+    if (typeof openProposalRubricModal === 'function') {
+      openProposalRubricModal(groupId, 'booking');
+    } else {
+      tceShowAlert_('⚠️ ไม่พบฟังก์ชันแบบประเมินสอบเค้าโครง กรุณารีเฟรชหน้าเว็บอีกครั้ง', 'danger');
+    }
+  }
+
+  function tceResetBookingFilters() {
+    var ids = ['tceFilterBookingDate', 'tceFilterSearchText'];
+    ids.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    ['tceFilterExamMode', 'tceFilterRoom', 'tceFilterGradedStatus'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.value = 'ALL';
+    });
+    tceRenderBookingsTable();
+  }
+
+  window.tceSyncScoresFromTeacherDashboard = function() {
+    tceRenderBookingsTable();
+  };
+
   function tceRenderBookingsTable() {
     var tbody = document.getElementById('tceAllBookingsBody');
     if (!tbody) return;
-    var filterDate = (document.getElementById('tceFilterBookingDate') && document.getElementById('tceFilterBookingDate').value) || '';
 
-    var list = tceState.bookings.slice();
-    if (filterDate) {
-      list = list.filter(function(b) { return String(b.date) === String(filterDate); });
-    }
+    var filterDate = (document.getElementById('tceFilterBookingDate') && document.getElementById('tceFilterBookingDate').value) || '';
+    var filterMode = (document.getElementById('tceFilterExamMode') && document.getElementById('tceFilterExamMode').value) || 'ALL';
+    var filterRoom = (document.getElementById('tceFilterRoom') && document.getElementById('tceFilterRoom').value) || 'ALL';
+    var filterGraded = (document.getElementById('tceFilterGradedStatus') && document.getElementById('tceFilterGradedStatus').value) || 'ALL';
+    var filterSearch = ((document.getElementById('tceFilterSearchText') && document.getElementById('tceFilterSearchText').value) || '').trim().toLowerCase();
+
+    var allBookings = tceState.bookings.slice();
+    var totalGradedAll = 0;
+    allBookings.forEach(function(b) {
+      if (tceGetGroupScore4Status_(b.groupId).isGraded) totalGradedAll++;
+    });
+
+    var list = allBookings.filter(function(b) {
+      if (filterDate && String(b.date) !== String(filterDate)) return false;
+      if (filterMode !== 'ALL' && String(b.examMode) !== String(filterMode)) return false;
+      var rm = (b.room && String(b.room).trim()) ? String(b.room).trim() : 'ไม่ระบุห้อง';
+      if (filterRoom !== 'ALL' && rm !== filterRoom) return false;
+      var scoreSt = tceGetGroupScore4Status_(b.groupId);
+      if (filterGraded === 'GRADED' && !scoreSt.isGraded) return false;
+      if (filterGraded === 'UNGRADED' && scoreSt.isGraded) return false;
+      if (filterSearch) {
+        var hay = (String(b.groupName || '') + ' ' + String(b.projectTitle || '') + ' ' + String(b.groupId || '') + ' ' + rm).toLowerCase();
+        if (hay.indexOf(filterSearch) === -1) return false;
+      }
+      return true;
+    });
 
     var slotOrder = {};
     tceState.timeSlots.forEach(function(s, idx) { slotOrder[s.id] = idx; });
@@ -908,8 +1066,18 @@
       return (slotOrder[a.slotId] || 0) - (slotOrder[b.slotId] || 0);
     });
 
+    // อัปเดตแถบสรุปยอดจำนวนกลุ่มที่แสดง / ให้คะแนนแล้ว / รอให้คะแนน
+    var summaryEl = document.getElementById('tceBookingsSummaryBadges');
+    if (summaryEl) {
+      var ungradedAll = allBookings.length - totalGradedAll;
+      summaryEl.innerHTML =
+        '<span class="badge bg-dark px-2 py-1">แสดง ' + list.length + ' / ' + allBookings.length + ' กลุ่ม</span>' +
+        '<span class="badge bg-success px-2 py-1">✅ ให้คะแนนแล้ว ' + totalGradedAll + ' กลุ่ม</span>' +
+        '<span class="badge bg-warning text-dark px-2 py-1">⏳ รอให้คะแนน ' + ungradedAll + ' กลุ่ม</span>';
+    }
+
     if (list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">ไม่พบรายการนัดสอบในช่วงเวลานี้</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">ไม่พบรายการนัดสอบที่ตรงกับเงื่อนไขที่เลือก</td></tr>';
       return;
     }
 
@@ -919,7 +1087,25 @@
         ? '<span class="badge bg-primary">👨‍🏫 ครูจัดให้</span>'
         : '<span class="badge bg-secondary">🎓 นักเรียนจอง</span>';
 
-      return '<tr>' +
+      var scoreInfo = tceGetGroupScore4Status_(b.groupId);
+      var rowClass = scoreInfo.isGraded ? ' class="tce-row-graded"' : '';
+      var scoreCellHtml = '';
+      if (scoreInfo.isGraded) {
+        var passIcon = (scoreInfo.score4 >= 12) ? '✅' : '⚠️';
+        scoreCellHtml =
+          '<div class="mb-1"><span class="badge bg-success px-2 py-1">' + passIcon + ' ให้คะแนนแล้ว (' + scoreInfo.score4 + '/20)</span></div>' +
+          '<button type="button" class="btn btn-outline-success btn-sm py-1 px-2 fw-bold w-100" style="font-size:0.78rem;" onclick="tceOpenRubricFromBooking('' + tceEscape_(b.groupId) + '')">✏️ ดู/แก้ไขคะแนน</button>';
+      } else if (scoreInfo.isPendingSave) {
+        scoreCellHtml =
+          '<div class="mb-1"><span class="badge bg-warning text-dark px-2 py-1">📝 รอบันทึก (' + scoreInfo.score4 + '/20)</span></div>' +
+          '<button type="button" class="btn btn-warning btn-sm py-1 px-2 fw-bold text-dark w-100" style="font-size:0.78rem;" onclick="tceOpenRubricFromBooking('' + tceEscape_(b.groupId) + '')">💾 ประเมิน/บันทึก</button>';
+      } else {
+        scoreCellHtml =
+          '<div class="mb-1"><span class="badge bg-secondary px-2 py-1">⏳ ยังไม่ให้คะแนน</span></div>' +
+          '<button type="button" class="btn btn-primary btn-sm py-1 px-2 fw-bold w-100 shadow-sm" style="font-size:0.78rem;" onclick="tceOpenRubricFromBooking('' + tceEscape_(b.groupId) + '')">📋 ประเมินสอบเค้าโครง</button>';
+      }
+
+      return '<tr' + rowClass + '>' +
         '<td class="text-center fw-semibold">' + tceEscape_(tceFormatThaiDate_(b.date)) + '</td>' +
         '<td class="text-center">' + tceEscape_(b.slotLabel) + '</td>' +
         '<td><strong>' + tceEscape_(b.groupName) + '</strong> <span class="text-muted">(ห้อง ' + tceEscape_(b.room || '-') + ')</span>' +
@@ -929,6 +1115,7 @@
             ? '<div class="mt-1"><a href="' + tceEscape_(tceState.config.onlineMeetUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm py-0 px-2 fw-bold" style="font-size:0.75rem;">🎥 เข้าห้อง Meet</a></div>'
             : '') +
         '</td>' +
+        '<td class="text-center">' + scoreCellHtml + '</td>' +
         '<td class="small">' +
           (b.videoUrl
             ? '<div class="mb-1"><a href="' + tceEscape_(b.videoUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-danger btn-sm py-0 px-2 fw-bold" style="font-size:0.75rem;">🎬 เปิดดูคลิปวิดีโอ</a></div>'
@@ -937,7 +1124,7 @@
         '</td>' +
         '<td class="text-center">' + whoBadge + '</td>' +
         '<td class="text-center">' +
-          '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="tceDeleteBooking(\'' + tceEscape_(b.groupId) + '\')">🗑️ ลบ</button>' +
+          '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="tceDeleteBooking('' + tceEscape_(b.groupId) + '')">🗑️ ลบ</button>' +
         '</td>' +
       '</tr>';
     }).join('');
