@@ -501,14 +501,32 @@
   }
 
   function injectExamScheduleConfigCardIfNeeded() {
-    var mountPoint = document.getElementById('examScheduleConfigMountPoint');
-    if (!mountPoint) return;
+    var teacherSection = document.getElementById('teacherSectionContent');
+    if (!teacherSection) return;
     if (document.getElementById('examScheduleConfigSection')) return;
 
     var tpl = document.getElementById('examScheduleConfigTemplate');
     if (!tpl) return;
 
-    mountPoint.innerHTML = tpl.innerHTML;
+    var mountPoint = document.getElementById('examScheduleConfigMountPoint');
+    if (mountPoint) {
+      mountPoint.innerHTML = tpl.innerHTML;
+    } else {
+      // Fallback: หาก Teacher.html ยังไม่มี #examScheduleConfigMountPoint ให้แทรกต่อจากกล่อง ปพ.5 อัตโนมัติ
+      var wrapper = document.createElement('div');
+      wrapper.innerHTML = tpl.innerHTML;
+      var cardNode = wrapper.firstElementChild;
+      if (!cardNode) return;
+      var pp5Anchor = document.getElementById('pp5ExportMountPoint') || document.getElementById('pp5ExportSection');
+      var groupsAnchor = document.getElementById('groupsListContainer');
+      if (pp5Anchor && pp5Anchor.parentNode) {
+        pp5Anchor.parentNode.insertBefore(cardNode, pp5Anchor.nextSibling);
+      } else if (groupsAnchor && groupsAnchor.parentNode) {
+        groupsAnchor.parentNode.insertBefore(cardNode, groupsAnchor);
+      } else {
+        teacherSection.appendChild(cardNode);
+      }
+    }
 
     // ตั้งค่าวันที่เริ่มต้นให้ช่องเลือกวันที่ครูลงกลุ่มเอง
     var manualDateEl = document.getElementById('tceManualDateInput');
@@ -1151,15 +1169,19 @@
       .deleteExamBookingByTeacher(groupId);
   }
 
-  // เฝ้าดูการเปิดหน้าต่างครูผู้สอน (#teacherActiveMount) เพื่อแทรกการ์ดตั้งค่าตารางสอบอัตโนมัติ
-  window.addEventListener('DOMContentLoaded', function() {
+  // เริ่มต้นตัวดักจับการเปิดหน้าต่างครูผู้สอน (#teacherActiveMount) ทันทีที่โหลดสคริปต์ และรองรับ DOMContentLoaded ด้วย
+  function initExamScheduleConfigObserver_() {
     var mountTarget = document.getElementById('teacherActiveMount');
-    if (mountTarget) {
+    if (mountTarget && !mountTarget.__tceObserverAttached) {
+      mountTarget.__tceObserverAttached = true;
       var observer = new MutationObserver(function() {
         injectExamScheduleConfigCardIfNeeded();
       });
       observer.observe(mountTarget, { childList: true, subtree: true });
     }
     injectExamScheduleConfigCardIfNeeded();
-  });
+  }
+
+  initExamScheduleConfigObserver_();
+  window.addEventListener('DOMContentLoaded', initExamScheduleConfigObserver_);
 </script>
