@@ -25,15 +25,20 @@
 <!-- เก็บหน้าต่างตั้งค่าไว้ใน <template> เพื่อไม่ให้แสดงในหน้านักเรียน 100% -->
 <template id="systemConfigTemplate">
   <div class="card sys-config-card mb-3 shadow-sm" id="systemConfigSection">
-    <div class="card-header sys-config-header d-flex justify-content-between align-items-center py-3" onclick="toggleSysConfigPanel()">
+    <div class="card-header sys-config-header d-flex justify-content-between align-items-center flex-wrap gap-2 py-3" onclick="toggleSysConfigPanel()">
       <div>
-        <h6 class="fw-bold m-0">⚙️ ตั้งค่าหัวข้อระบบ รายวิชา และปีการศึกษา (คลิกเพื่อพับเก็บ/ขยาย)</h6>
+        <h6 class="fw-bold m-0">⚙️ ตั้งค่าหัวข้อระบบ รายวิชา และปีการศึกษา</h6>
         <div class="small text-light mt-1">สำหรับปรับเปลี่ยนชื่อรายวิชา รหัสวิชา ภาคเรียน ปีการศึกษา และชื่อครูผู้สอน ในปีการศึกษาถัดไป</div>
       </div>
-      <span class="badge bg-warning text-dark">ตั้งค่าระบบ</span>
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge bg-warning text-dark">ตั้งค่าระบบ</span>
+        <button type="button" id="btnToggleSysConfig" class="btn btn-light btn-sm fw-bold text-dark" onclick="event.stopPropagation(); toggleSysConfigPanel();">
+          ▼ ขยาย
+        </button>
+      </div>
     </div>
 
-    <div id="sysConfigPanelBody" class="card-body">
+    <div id="sysConfigPanelBody" class="card-body hidden">
       <div class="row g-3">
         <!-- 1. รายวิชา -->
         <div class="col-12 col-md-4">
@@ -89,7 +94,11 @@
 
   function toggleSysConfigPanel() {
     var bodyEl = document.getElementById('sysConfigPanelBody');
-    if (bodyEl) bodyEl.classList.toggle('hidden');
+    var btnEl = document.getElementById('btnToggleSysConfig');
+    if (!bodyEl) return;
+    bodyEl.classList.toggle('hidden');
+    var isHidden = bodyEl.classList.contains('hidden');
+    if (btnEl) btnEl.innerText = isHidden ? '▼ ขยาย' : '▲ ย่อ';
   }
 
   /**
