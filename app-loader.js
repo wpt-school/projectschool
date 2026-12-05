@@ -1,7 +1,7 @@
 /**
  * app-loader.js
  * โหลดไฟล์ HTML ย่อย (Workspace, Teacher, ExamSchedule, ExportGrade, SystemConfig, ExamScheduleConfig) บน GitHub Pages
- * และจำลองการทำงานของ <?!= include('...'); ?> พร้อมสั่งรันสคริปต์และอีเวนต์เริ่มต้น
+ * และจำลองการทำงานของคำสั่ง include พร้อมสั่งรันสคริปต์และอีเวนต์เริ่มต้น
  */
 (function() {
   var INCLUDE_REGEX = /<\?!=\s*include\(\s*['"]([^'"]+)['"]\s*\)\s*;?\s*\?>/g;
@@ -17,7 +17,7 @@
   }
 
   /**
-   * ดึงไฟล์ HTML และคลี่คำสั่ง <?!= include('...'); ?> ที่ซ้อนอยู่ทั้งหมดแบบขนาน
+   * ดึงไฟล์ HTML และคลี่คำสั่ง include ที่ซ้อนอยู่ทั้งหมดแบบขนาน
    */
   function fetchAndResolveIncludes(name, visited) {
     visited = visited || {};
@@ -50,8 +50,8 @@
   }
 
   /**
-   * แทรก HTML ลงใน DOM และสร้างแท็ก <script> ใหม่เพื่อให้เบราว์เซอร์รันโค้ดจริง
-   * (ข้าม <script> ที่อยู่ใน <template> ตามมาตรฐาน HTML)
+   * แทรก HTML ลงใน DOM และสร้างแท็ก script ใหม่เพื่อให้เบราว์เซอร์รันโค้ดจริง
+   * (ข้าม script ที่อยู่ใน template ตามมาตรฐาน HTML)
    */
   function mountHtmlWithScripts(container, htmlString) {
     var temp = document.createElement('div');
