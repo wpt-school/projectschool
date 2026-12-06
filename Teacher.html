@@ -199,6 +199,53 @@
     border-color: #198754 !important;
     box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.22) !important;
   }
+  .bulk5-group-panel {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
+  .bulk5-group-list {
+    max-height: 250px;
+    overflow-y: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 8px;
+    background: #f8fafc;
+  }
+  .bulk5-group-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    border-radius: 10px;
+    border: 1.5px solid #e2e8f0;
+    background: #ffffff;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  .bulk5-group-item:last-child {
+    margin-bottom: 0;
+  }
+  .bulk5-group-item:hover {
+    border-color: #198754;
+    background: #f0fdf4;
+  }
+  .bulk5-group-item.is-checked {
+    border-color: #198754;
+    background: #e8f5e9;
+    box-shadow: 0 0 0 2px rgba(25, 135, 84, 0.14);
+  }
+  .bulk5-group-checkbox {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    cursor: pointer;
+    accent-color: #198754;
+  }
 </style>
 
 <!-- พื้นที่ว่างเปล่าสำหรับวางหน้าต่างครูผู้สอน (เริ่มต้นจะว่างเปล่า 100% ไม่มีอะไรแสดงผลเลย) -->
@@ -303,6 +350,9 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 mt-4">
       <h5 class="fw-bold text-success m-0">📂 รายการกลุ่มโครงงานและการประเมินคะแนน (เต็ม 100 คะแนน)</h5>
       <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-success btn-sm fw-bold shadow-sm" onclick="openBulkScore5Modal()">
+          ⚡ ให้คะแนนครั้งที่ 5 หลายกลุ่มพร้อมกัน
+        </button>
         <button type="button" class="btn btn-outline-success btn-sm fw-bold" onclick="toggleAllGroupCards(true)">
           📂 ขยายทุกกลุ่ม
         </button>
@@ -1399,8 +1449,541 @@
     }
   }
 
+  // ==========================================================
+  // ระบบให้คะแนนครั้งที่ 5 หลายกลุ่มพร้อมกัน (Bulk Score 5 Modal)
+  // - เลือกกี่กลุ่มก็ได้ หรือเลือกทั้งหมด / เลือกเฉพาะกลุ่มที่ยังไม่มีคะแนน
+  // - ประเมินผ่าน 5 หัวข้อ (เต็ม 5 คะแนน) แล้วบันทึกให้ทุกกลุ่มที่เลือกได้คะแนนเท่ากันพร้อมกัน
+  // ==========================================================
+  var bulkScore5SelectedIds = {}; // { groupId: true }
+  var bulkScore5RubricSelections = {}; // { 1: 1, 2: 1, ... }
+
+  function getAllTeacherGroupsSortedForBulk5_() {
+    var map = window.__teacherAllGroupsMap || window.__teacherGroupsMap || {};
+    var arr = Object.keys(map).map(function(k) { return map[k]; }).filter(Boolean);
+    arr.sort(function(a, b) {
+      var rmA = (a.members && a.members[0] && a.members[0].room) ? String(a.members[0].room).trim() : 'ไม่ระบุห้อง';
+      var rmB = (b.members && b.members[0] && b.members[0].room) ? String(b.members[0].room).trim() : 'ไม่ระบุห้อง';
+      if (rmA !== rmB) return rmA.localeCompare(rmB, 'th', { numeric: true });
+      return String(a.groupId || '').localeCompare(String(b.groupId || ''), 'th', { numeric: true });
+    });
+    return arr;
+  }
+
+  function getGroupRoomLabelBulk5_(g) {
+    return (g && g.members && g.members[0] && g.members[0].room) ? String(g.members[0].room).trim() : 'ไม่ระบุห้อง';
+  }
+
+  function getBulk5FilteredGroups_() {
+    var allGroups = getAllTeacherGroupsSortedForBulk5_();
+    var roomSel = document.getElementById('bulk5RoomFilter');
+    var statusSel = document.getElementById('bulk5StatusFilter');
+    var searchInp = document.getElementById('bulk5SearchInput');
+
+    var roomVal = roomSel ? roomSel.value : 'ALL';
+    var statusVal = statusSel ? statusSel.value : 'ALL';
+    var query = searchInp ? String(searchInp.value || '').trim().toLowerCase() : '';
+
+    return allGroups.filter(function(g) {
+      var rm = getGroupRoomLabelBulk5_(g);
+      if (roomVal !== 'ALL' && rm !== roomVal) return false;
+      var sc5 = (g.scores && g.scores.score5 !== '' && g.scores.score5 !== undefined && g.scores.score5 !== null) ? g.scores.score5 : '';
+      var hasSc5 = (sc5 !== '');
+      if (statusVal === 'UNGRADED' && hasSc5) return false;
+      if (statusVal === 'GRADED' && !hasSc5) return false;
+      if (query) {
+        var hay = (String(g.groupName || '') + ' ' + String(g.groupId || '') + ' ' + String(g.projectTitle || '') + ' ' + rm).toLowerCase();
+        if (hay.indexOf(query) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  function openBulkScore5Modal(preselectGroupId) {
+    var allGroups = getAllTeacherGroupsSortedForBulk5_();
+    if (allGroups.length === 0) {
+      showTeacherAlert('⚠️ ยังไม่มีข้อมูลกลุ่มโครงงานในระบบ กรุณากดโหลดข้อมูลล่าสุดก่อนครับ', 'warning');
+      return;
+    }
+
+    closeBulkScore5Modal();
+    bulkScore5SelectedIds = {};
+    bulkScore5RubricSelections = {};
+
+    if (preselectGroupId) {
+      bulkScore5SelectedIds[String(preselectGroupId).trim()] = true;
+    }
+
+    // สร้างตัวเลือกห้องเรียนทั้งหมด
+    var roomCounts = {};
+    allGroups.forEach(function(g) {
+      var rm = getGroupRoomLabelBulk5_(g);
+      roomCounts[rm] = (roomCounts[rm] || 0) + 1;
+    });
+    var sortedRooms = Object.keys(roomCounts).sort(function(a, b) {
+      return a.localeCompare(b, 'th', { numeric: true });
+    });
+    var roomOptionsHtml = '<option value="ALL">📌 ทุกห้องเรียน (' + allGroups.length + ' กลุ่ม)</option>' +
+      sortedRooms.map(function(rm) {
+        return '<option value="' + safeRubricEscape_(rm) + '">ห้อง ' + safeRubricEscape_(rm) + ' (' + roomCounts[rm] + ' กลุ่ม)</option>';
+      }).join('');
+
+    // สร้างการ์ดหัวข้อประเมินทั้ง 5 หัวข้อ (ใช้ชุดเกณฑ์กลาง OPERATION_RUBRIC_5_ITEMS)
+    var criteriaCardsHtml = OPERATION_RUBRIC_5_ITEMS.map(function(item) {
+      var levelsHtml = item.levels.map(function(lv) {
+        return '<div class="col-12 col-sm-6">' +
+          '<button type="button" id="bulk5RubricBtn_' + item.id + '_' + lv.score + '" class="rubric-level-btn rubric-compact-btn" ' +
+          'onclick="selectBulk5RubricLevel(' + item.id + ', ' + lv.score + ')">' +
+            '<div class="rubric-lvl-head">' +
+              '<span>' + lv.score + ' คะแนน (' + lv.label + ')</span>' +
+              '<span class="rubric-check-icon">○</span>' +
+            '</div>' +
+            '<div class="rubric-lvl-desc">' + safeRubricEscape_(lv.desc) + '</div>' +
+          '</button>' +
+        '</div>';
+      }).join('');
+
+      return '<div id="bulk5CriterionCard_' + item.id + '" class="rubric-criterion-card">' +
+        '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
+          '<div class="fw-bold text-dark fs-6">' + safeRubricEscape_(item.title) + ' <span class="text-muted small fw-normal">(1 คะแนน)</span></div>' +
+          '<span id="bulk5ItemBadge_' + item.id + '" class="badge bg-secondary px-3 py-1">ยังไม่ได้เลือกคะแนน</span>' +
+        '</div>' +
+        '<div class="row g-2">' + levelsHtml + '</div>' +
+      '</div>';
+    }).join('');
+
+    var modalEl = document.createElement('div');
+    modalEl.id = 'bulkScore5ModalBackdrop';
+    modalEl.className = 'rubric-modal-backdrop';
+    modalEl.onclick = function(ev) {
+      if (ev.target === modalEl) closeBulkScore5Modal();
+    };
+
+    modalEl.innerHTML =
+      '<div class="rubric-modal-dialog" style="border-color:#15803d;" role="dialog" aria-modal="true" aria-labelledby="bulkScore5ModalTitle">' +
+        '<div class="rubric-modal-header" style="background:linear-gradient(135deg, #065f46, #15803d);">' +
+          '<div class="d-flex justify-content-between align-items-start gap-2">' +
+            '<div>' +
+              '<h5 id="bulkScore5ModalTitle" class="fw-bold m-0">⚡ ให้คะแนนครั้งที่ 5 หลายกลุ่มพร้อมกัน (การดำเนินการตามโครงงาน - เต็ม 5 คะแนน)</h5>' +
+              '<div class="mt-1 small">เลือกกลุ่มที่ต้องการประเมินพร้อมกัน (กี่กลุ่มก็ได้ หรือเลือกทั้งหมด) แล้วประเมินคะแนนด้านล่าง ทุกกลุ่มที่เลือกจะได้คะแนนเท่ากันทันที</div>' +
+            '</div>' +
+            '<button type="button" class="btn btn-light btn-sm fw-bold px-3" onclick="closeBulkScore5Modal()">✕ ปิด</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="rubric-modal-body">' +
+          '<div id="bulk5ModalInlineAlert" class="alert alert-danger py-2 px-3 small fw-bold hidden mb-3"></div>' +
+
+          '<!-- ขั้นตอนที่ 1: เลือกกลุ่มที่ต้องการให้คะแนนพร้อมกัน -->' +
+          '<div class="bulk5-group-panel shadow-sm">' +
+            '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
+              '<h6 class="fw-bold text-success m-0">1️⃣ เลือกกลุ่มที่ต้องการให้คะแนนพร้อมกัน</h6>' +
+              '<span id="bulk5SelectedCountBadge" class="badge bg-success fs-6 px-3 py-1">เลือกแล้ว 0 / ' + allGroups.length + ' กลุ่ม</span>' +
+            '</div>' +
+            '<div class="row g-2 mb-2">' +
+              '<div class="col-12 col-sm-4">' +
+                '<select id="bulk5RoomFilter" class="form-select form-select-sm fw-bold" onchange="renderBulk5GroupChecklist_()">' + roomOptionsHtml + '</select>' +
+              '</div>' +
+              '<div class="col-12 col-sm-4">' +
+                '<select id="bulk5StatusFilter" class="form-select form-select-sm" onchange="renderBulk5GroupChecklist_()">' +
+                  '<option value="ALL">📊 ทุกสถานะคะแนนครั้งที่ 5</option>' +
+                  '<option value="UNGRADED">⏳ เฉพาะกลุ่มที่ยังไม่มีคะแนน</option>' +
+                  '<option value="GRADED">✅ เฉพาะกลุ่มที่มีคะแนนแล้ว</option>' +
+                '</select>' +
+              '</div>' +
+              '<div class="col-12 col-sm-4">' +
+                '<input type="text" id="bulk5SearchInput" class="form-control form-control-sm" placeholder="🔍 ค้นหาชื่อกลุ่ม / โครงงาน..." oninput="renderBulk5GroupChecklist_()">' +
+              '</div>' +
+            '</div>' +
+            '<div class="d-flex flex-wrap gap-2 mb-2">' +
+              '<button type="button" class="btn btn-success btn-sm fw-bold" onclick="bulk5SelectVisibleGroups(true)">☑️ เลือกทั้งหมด (ที่แสดงอยู่)</button>' +
+              '<button type="button" class="btn btn-outline-primary btn-sm fw-bold" onclick="bulk5SelectUngradedVisible()">⏳ เลือกเฉพาะที่ยังไม่มีคะแนน</button>' +
+              '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="bulk5ClearAllSelection()">⬜ ล้างการเลือกทั้งหมด</button>' +
+            '</div>' +
+            '<div id="bulk5GroupChecklist" class="bulk5-group-list"></div>' +
+          '</div>' +
+
+          '<!-- ขั้นตอนที่ 2: ประเมินคะแนน 5 หัวข้อ (ทุกกลุ่มที่เลือกได้คะแนนเท่ากัน) -->' +
+          '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
+            '<h6 class="fw-bold text-primary m-0">2️⃣ ประเมินคะแนนครั้งที่ 5 (ทุกกลุ่มที่เลือกด้านบนจะได้คะแนนเท่ากัน)</h6>' +
+            '<div class="d-flex gap-2 flex-wrap">' +
+              '<button type="button" class="btn btn-outline-success btn-sm fw-bold" onclick="bulk5QuickSetAllScore(1)">⭐ ติ๊กเต็ม 5/5 ทุกหัวข้อ</button>' +
+              '<button type="button" class="btn btn-outline-secondary btn-sm fw-bold" onclick="resetBulk5RubricSelections()">🔄 ล้างคะแนน</button>' +
+            '</div>' +
+          '</div>' +
+          criteriaCardsHtml +
+        '</div>' +
+        '<div class="rubric-modal-footer">' +
+          '<div class="d-flex justify-content-between align-items-center flex-wrap gap-3">' +
+            '<div class="d-flex align-items-center flex-wrap gap-2">' +
+              '<span class="fw-bold fs-5 text-dark">คะแนนที่จะให้ทุกกลุ่ม: <span id="bulk5LiveScoreTotal" class="text-primary">0</span> / 5 คะแนน</span>' +
+              '<span id="bulk5LiveRubricCountBadge" class="badge bg-secondary">ประเมินแล้ว 0 / 5 หัวข้อ</span>' +
+              '<span id="bulk5FooterGroupBadge" class="badge bg-success">0 กลุ่มที่เลือก</span>' +
+            '</div>' +
+            '<div class="d-flex gap-2 flex-wrap">' +
+              '<button type="button" class="btn btn-outline-danger btn-touch" onclick="closeBulkScore5Modal()">ยกเลิก</button>' +
+              '<button type="button" id="btnSubmitBulkScore5" class="btn btn-success btn-touch px-4 fw-bold shadow-sm" onclick="submitBulkScore5()">💾 บันทึกคะแนนให้ทุกกลุ่มที่เลือก</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(modalEl);
+    document.body.style.overflow = 'hidden';
+    window.isRubricModalOpen = true;
+
+    renderBulk5GroupChecklist_();
+    updateBulk5SummaryLive_();
+  }
+
+  function closeBulkScore5Modal() {
+    var existing = document.getElementById('bulkScore5ModalBackdrop');
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
+    }
+    if (!document.getElementById('proposalRubricModalBackdrop') && !document.getElementById('extraRubricModalBackdrop')) {
+      document.body.style.overflow = '';
+      window.isRubricModalOpen = false;
+    }
+    bulkScore5SelectedIds = {};
+    bulkScore5RubricSelections = {};
+  }
+
+  function renderBulk5GroupChecklist_() {
+    var box = document.getElementById('bulk5GroupChecklist');
+    if (!box) return;
+    var filtered = getBulk5FilteredGroups_();
+
+    if (filtered.length === 0) {
+      box.innerHTML = '<div class="text-center text-muted small py-3">ไม่พบกลุ่มที่ตรงกับตัวกรองที่เลือก</div>';
+      updateBulk5SummaryLive_();
+      return;
+    }
+
+    box.innerHTML = filtered.map(function(g) {
+      var gid = String(g.groupId || '').trim();
+      var isChecked = Boolean(bulkScore5SelectedIds[gid]);
+      var rm = getGroupRoomLabelBulk5_(g);
+      var sc5 = (g.scores && g.scores.score5 !== '' && g.scores.score5 !== undefined && g.scores.score5 !== null) ? g.scores.score5 : '';
+      var scoreBadge = (sc5 !== '')
+        ? '<span class="badge bg-success-subtle text-success border border-success">✅ เดิม: ' + safeRubricEscape_(sc5) + '/5</span>'
+        : '<span class="badge bg-warning-subtle text-dark border">⏳ ยังไม่มีคะแนน</span>';
+
+      return '<label class="bulk5-group-item' + (isChecked ? ' is-checked' : '') + '">' +
+        '<div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width:0;">' +
+          '<input type="checkbox" class="bulk5-group-checkbox" ' + (isChecked ? 'checked ' : '') + 'onchange="toggleBulk5GroupSelect(\'' + safeRubricEscape_(gid) + '\', this.checked)">' +
+          '<div style="min-width:0;">' +
+            '<div class="fw-bold text-dark small text-truncate">' + safeRubricEscape_(g.groupName) + ' <span class="text-muted fw-normal">(' + safeRubricEscape_(gid) + ' | ห้อง ' + safeRubricEscape_(rm) + ')</span></div>' +
+            '<div class="text-muted text-truncate" style="font-size:0.78rem;">' + safeRubricEscape_(g.projectTitle || '(ยังไม่ระบุชื่อโครงงาน)') + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="flex-shrink-0">' + scoreBadge + '</div>' +
+      '</label>';
+    }).join('');
+
+    updateBulk5SummaryLive_();
+  }
+
+  function toggleBulk5GroupSelect(groupId, isChecked) {
+    var gid = String(groupId || '').trim();
+    if (isChecked) bulkScore5SelectedIds[gid] = true;
+    else delete bulkScore5SelectedIds[gid];
+
+    var inlineAlert = document.getElementById('bulk5ModalInlineAlert');
+    if (inlineAlert) inlineAlert.classList.add('hidden');
+    renderBulk5GroupChecklist_();
+  }
+
+  function bulk5SelectVisibleGroups(shouldSelect) {
+    var visible = getBulk5FilteredGroups_();
+    visible.forEach(function(g) {
+      var gid = String(g.groupId || '').trim();
+      if (shouldSelect) bulkScore5SelectedIds[gid] = true;
+      else delete bulkScore5SelectedIds[gid];
+    });
+    var inlineAlert = document.getElementById('bulk5ModalInlineAlert');
+    if (inlineAlert) inlineAlert.classList.add('hidden');
+    renderBulk5GroupChecklist_();
+  }
+
+  function bulk5SelectUngradedVisible() {
+    var visible = getBulk5FilteredGroups_();
+    visible.forEach(function(g) {
+      var gid = String(g.groupId || '').trim();
+      var sc5 = (g.scores && g.scores.score5 !== '' && g.scores.score5 !== undefined && g.scores.score5 !== null) ? g.scores.score5 : '';
+      if (sc5 === '') bulkScore5SelectedIds[gid] = true;
+    });
+    var inlineAlert = document.getElementById('bulk5ModalInlineAlert');
+    if (inlineAlert) inlineAlert.classList.add('hidden');
+    renderBulk5GroupChecklist_();
+  }
+
+  function bulk5ClearAllSelection() {
+    bulkScore5SelectedIds = {};
+    renderBulk5GroupChecklist_();
+  }
+
+  function selectBulk5RubricLevel(criterionId, scoreVal) {
+    bulkScore5RubricSelections[criterionId] = Number(scoreVal);
+    var itemObj = OPERATION_RUBRIC_5_ITEMS.find(function(it) { return it.id === criterionId; });
+    if (!itemObj) return;
+
+    itemObj.levels.forEach(function(lv) {
+      var btn = document.getElementById('bulk5RubricBtn_' + criterionId + '_' + lv.score);
+      if (!btn) return;
+      btn.classList.remove('selected-0', 'selected-pass1');
+      var iconEl = btn.querySelector('.rubric-check-icon');
+      if (lv.score === Number(scoreVal)) {
+        btn.classList.add(lv.score >= 1 ? 'selected-pass1' : 'selected-0');
+        if (iconEl) iconEl.innerText = '✅';
+      } else {
+        if (iconEl) iconEl.innerText = '○';
+      }
+    });
+
+    var card = document.getElementById('bulk5CriterionCard_' + criterionId);
+    if (card) card.classList.remove('rubric-missing');
+
+    var badge = document.getElementById('bulk5ItemBadge_' + criterionId);
+    if (badge) {
+      badge.className = 'badge fs-6 px-3 py-1 ' + (scoreVal >= 1 ? 'bg-success' : 'bg-secondary');
+      badge.innerText = scoreVal + ' / 1 คะแนน';
+    }
+
+    var inlineAlert = document.getElementById('bulk5ModalInlineAlert');
+    if (inlineAlert) inlineAlert.classList.add('hidden');
+
+    updateBulk5SummaryLive_();
+  }
+
+  function bulk5QuickSetAllScore(scoreVal) {
+    OPERATION_RUBRIC_5_ITEMS.forEach(function(item) {
+      selectBulk5RubricLevel(item.id, scoreVal);
+    });
+  }
+
+  function resetBulk5RubricSelections() {
+    bulkScore5RubricSelections = {};
+    OPERATION_RUBRIC_5_ITEMS.forEach(function(item) {
+      var card = document.getElementById('bulk5CriterionCard_' + item.id);
+      if (card) card.classList.remove('rubric-missing');
+      var badge = document.getElementById('bulk5ItemBadge_' + item.id);
+      if (badge) {
+        badge.className = 'badge bg-secondary px-3 py-1';
+        badge.innerText = 'ยังไม่ได้เลือกคะแนน';
+      }
+      item.levels.forEach(function(lv) {
+        var btn = document.getElementById('bulk5RubricBtn_' + item.id + '_' + lv.score);
+        if (!btn) return;
+        btn.classList.remove('selected-0', 'selected-pass1');
+        var iconEl = btn.querySelector('.rubric-check-icon');
+        if (iconEl) iconEl.innerText = '○';
+      });
+    });
+    var inlineAlert = document.getElementById('bulk5ModalInlineAlert');
+    if (inlineAlert) inlineAlert.classList.add('hidden');
+    updateBulk5SummaryLive_();
+  }
+
+  function updateBulk5SummaryLive_() {
+    var allCount = getAllTeacherGroupsSortedForBulk5_().length;
+    var selectedCount = Object.keys(bulkScore5SelectedIds).length;
+    var rubricCount = 0;
+    var totalScore = 0;
+
+    OPERATION_RUBRIC_5_ITEMS.forEach(function(item) {
+      if (bulkScore5RubricSelections[item.id] !== undefined) {
+        rubricCount++;
+        totalScore += Number(bulkScore5RubricSelections[item.id]) || 0;
+      }
+    });
+
+    var topBadge = document.getElementById('bulk5SelectedCountBadge');
+    if (topBadge) {
+      topBadge.className = 'badge fs-6 px-3 py-1 ' + (selectedCount > 0 ? 'bg-success' : 'bg-secondary');
+      topBadge.innerText = 'เลือกแล้ว ' + selectedCount + ' / ' + allCount + ' กลุ่ม';
+    }
+
+    var footerGrpBadge = document.getElementById('bulk5FooterGroupBadge');
+    if (footerGrpBadge) {
+      footerGrpBadge.className = 'badge ' + (selectedCount > 0 ? 'bg-success' : 'bg-secondary');
+      footerGrpBadge.innerText = selectedCount + ' กลุ่มที่เลือก';
+    }
+
+    var scoreEl = document.getElementById('bulk5LiveScoreTotal');
+    if (scoreEl) scoreEl.innerText = totalScore;
+
+    var rubricBadge = document.getElementById('bulk5LiveRubricCountBadge');
+    if (rubricBadge) {
+      rubricBadge.className = 'badge ' + (rubricCount === 5 ? 'bg-success' : 'bg-secondary');
+      rubricBadge.innerText = 'ประเมินแล้ว ' + rubricCount + ' / 5 หัวข้อ';
+    }
+
+    var btn = document.getElementById('btnSubmitBulkScore5');
+    if (btn && !btn.disabled) {
+      if (selectedCount > 0 && rubricCount === 5) {
+        btn.className = 'btn btn-success btn-touch px-4 fw-bold shadow-sm';
+        btn.innerText = '💾 บันทึก ' + totalScore + '/5 คะแนน ให้ทั้ง ' + selectedCount + ' กลุ่มพร้อมกัน';
+      } else {
+        btn.className = 'btn btn-primary btn-touch px-4 fw-bold';
+        btn.innerText = '💾 บันทึกคะแนนให้ทุกกลุ่มที่เลือก (' + selectedCount + ' กลุ่ม)';
+      }
+    }
+  }
+
+  function submitBulkScore5FallbackSequential_(selectedIds, totalScore, selectionsCopy, btn) {
+    var idx = 0;
+    var lastDashboard = null;
+    var failedNames = [];
+
+    function nextOne() {
+      if (idx >= selectedIds.length) {
+        closeBulkScore5Modal();
+        if (lastDashboard) {
+          renderTeacherData(lastDashboard, true);
+        } else {
+          loadDashboard();
+        }
+        if (failedNames.length === 0) {
+          showTeacherAlert(
+            '✅ บันทึกคะแนนครั้งที่ 5 (' + totalScore + ' / 5 คะแนน) ให้ทั้ง ' + selectedIds.length + ' กลุ่มเรียบร้อยแล้ว!',
+            'success'
+          );
+        } else {
+          showTeacherAlert(
+            '⚠️ บันทึกสำเร็จ ' + (selectedIds.length - failedNames.length) + '/' + selectedIds.length + ' กลุ่ม (ไม่สำเร็จ: ' + failedNames.join(', ') + ')',
+            'warning'
+          );
+        }
+        return;
+      }
+
+      var gid = selectedIds[idx];
+      var grp = (window.__teacherAllGroupsMap && window.__teacherAllGroupsMap[gid]) || (window.__teacherGroupsMap && window.__teacherGroupsMap[gid]) || null;
+      var gName = grp ? grp.groupName : gid;
+      var sc = (grp && grp.scores) ? grp.scores : {};
+      var s4 = (sc.score4 !== '' && sc.score4 !== undefined && sc.score4 !== null) ? sc.score4 : '';
+      var s6 = (sc.score6 !== '' && sc.score6 !== undefined && sc.score6 !== null) ? sc.score6 : '';
+
+      if (btn) btn.innerText = '⏳ กำลังบันทึก ' + (idx + 1) + ' / ' + selectedIds.length + ' กลุ่ม...';
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            saveExtraRubric_(5, gid, Object.assign({}, selectionsCopy), totalScore);
+            if (res.dashboard) lastDashboard = res.dashboard;
+          } else {
+            failedNames.push(gName);
+          }
+          idx++;
+          nextOne();
+        })
+        .withFailureHandler(function() {
+          failedNames.push(gName);
+          idx++;
+          nextOne();
+        })
+        .saveTeacherManualScores(gid, gName, s4, totalScore, s6);
+    }
+
+    nextOne();
+  }
+
+  function submitBulkScore5() {
+    var selectedIds = Object.keys(bulkScore5SelectedIds);
+    var inlineAlert = document.getElementById('bulk5ModalInlineAlert');
+
+    if (selectedIds.length === 0) {
+      if (inlineAlert) {
+        inlineAlert.innerText = '⚠️ กรุณาติ๊กเลือกกลุ่มอย่างน้อย 1 กลุ่มในขั้นตอนที่ 1 ก่อนกดบันทึกครับ';
+        inlineAlert.classList.remove('hidden');
+      }
+      var panel = document.querySelector('.bulk5-group-panel');
+      if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    var missingIds = [];
+    var totalScore = 0;
+    OPERATION_RUBRIC_5_ITEMS.forEach(function(item) {
+      var card = document.getElementById('bulk5CriterionCard_' + item.id);
+      if (bulkScore5RubricSelections[item.id] === undefined) {
+        missingIds.push(item.id);
+        if (card) card.classList.add('rubric-missing');
+      } else {
+        if (card) card.classList.remove('rubric-missing');
+        totalScore += Number(bulkScore5RubricSelections[item.id]) || 0;
+      }
+    });
+
+    if (missingIds.length > 0) {
+      if (inlineAlert) {
+        inlineAlert.innerText = '⚠️ กรุณาประเมินให้ครบทั้ง 5 หัวข้อก่อนกดบันทึก (ยังขาดหัวข้อที่: ' + missingIds.join(', ') + ')';
+        inlineAlert.classList.remove('hidden');
+      }
+      var firstMissing = document.getElementById('bulk5CriterionCard_' + missingIds[0]);
+      if (firstMissing) firstMissing.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (!confirm('ยืนยันการบันทึกคะแนนครั้งที่ 5 = ' + totalScore + ' / 5 คะแนน ให้ทุกกลุ่มที่เลือกจำนวน ' + selectedIds.length + ' กลุ่มพร้อมกันใช่หรือไม่?')) {
+      return;
+    }
+
+    var selectionsCopy = Object.assign({}, bulkScore5RubricSelections);
+    var btn = document.getElementById('btnSubmitBulkScore5');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerText = '⏳ กำลังบันทึกคะแนนให้ ' + selectedIds.length + ' กลุ่ม...';
+    }
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (res && res.success) {
+          selectedIds.forEach(function(gid) {
+            saveExtraRubric_(5, gid, Object.assign({}, selectionsCopy), totalScore);
+          });
+          closeBulkScore5Modal();
+          if (res.dashboard) {
+            renderTeacherData(res.dashboard, true);
+          } else {
+            loadDashboard();
+          }
+          showTeacherAlert(
+            '✅ ' + (res.message || ('บันทึกคะแนนครั้งที่ 5 (' + totalScore + '/5 คะแนน) ให้ทั้ง ' + selectedIds.length + ' กลุ่มเรียบร้อยแล้ว!')),
+            'success'
+          );
+        } else {
+          if (btn) {
+            btn.disabled = false;
+            updateBulk5SummaryLive_();
+          }
+          if (inlineAlert) {
+            inlineAlert.innerText = '❌ บันทึกไม่สำเร็จ: ' + ((res && res.message) ? res.message : 'ไม่ทราบสาเหตุ');
+            inlineAlert.classList.remove('hidden');
+          }
+        }
+      })
+      .withFailureHandler(function(err) {
+        var msg = (err && err.message) ? String(err.message) : String(err || '');
+        // หากครูยังไม่ได้กด Deploy รหัส.gs เวอร์ชันใหม่ ให้สลับไปบันทึกทีละกลุ่มอัตโนมัติผ่าน saveTeacherManualScores ทันที
+        if (msg.indexOf('saveTeacherBulkScore5') !== -1 || msg.indexOf('ไม่อนุญาต') !== -1) {
+          submitBulkScore5FallbackSequential_(selectedIds, totalScore, selectionsCopy, btn);
+          return;
+        }
+        if (btn) {
+          btn.disabled = false;
+          updateBulk5SummaryLive_();
+        }
+        if (inlineAlert) {
+          inlineAlert.innerText = '❌ เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + msg;
+          inlineAlert.classList.remove('hidden');
+        }
+      })
+      .saveTeacherBulkScore5(selectedIds, totalScore);
+  }
+
   document.addEventListener('keydown', function(ev) {
     if (ev.key === 'Escape' && window.isRubricModalOpen) {
+      if (document.getElementById('bulkScore5ModalBackdrop')) closeBulkScore5Modal();
       if (document.getElementById('extraRubricModalBackdrop')) closeExtraRubricModal();
       if (document.getElementById('proposalRubricModalBackdrop')) closeProposalRubricModal();
     }
@@ -1422,6 +2005,7 @@
   function destroyTeacherView() {
     closeProposalRubricModal();
     closeExtraRubricModal();
+    closeBulkScore5Modal();
     var mount = document.getElementById('teacherActiveMount');
     if (mount) {
       mount.innerHTML = '';
@@ -2169,6 +2753,9 @@
                     '<label class="form-label fw-bold mb-2">การให้คะแนนครั้งที่ 5 การดำเนินการตามโครงงาน (เต็ม 5 คะแนน)</label>' +
                     '<button type="button" class="btn btn-success btn-touch w-100 mb-2 fw-bold shadow-sm" onclick="openExtraRubricModal(5, \'' + g.groupId + '\')">' +
                       '🛠️ แบบประเมินการทำตัวอย่างชิ้นงาน (5 หัวข้อ × 1 คะแนน)' +
+                    '</button>' +
+                    '<button type="button" class="btn btn-outline-success btn-sm w-100 mb-2 fw-bold" onclick="openBulkScore5Modal(\'' + g.groupId + '\')">' +
+                      '⚡ ให้คะแนนครั้งที่ 5 พร้อมกลุ่มอื่น (เลือกหลายกลุ่ม / ทั้งหมด)' +
                     '</button>' +
                     '<input type="number" id="mScore5_' + g.groupId + '" class="form-control fw-bold" min="0" max="5" step="1" placeholder="คะแนนรวมจะเติมอัตโนมัติ (0 - 5)" value="' + (sc.score5 !== '' ? sc.score5 : '') + '">' +
                     '<div id="rubric5Summary_' + g.groupId + '">' + rubric5SummaryHtml + '</div>' +
