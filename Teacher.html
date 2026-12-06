@@ -2860,8 +2860,17 @@
                 '<div class="bg-white p-3 rounded border">' +
                   '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">' +
                     '<div><strong>การให้คะแนนครั้งที่ 7 การนำเสนอโครงงาน (การตรวจปุ่มที่ 2–8)</strong>' +
-                    '<div class="text-muted small">คะแนนเต็ม 30 คะแนน (เมื่ออนุมัติครบทั้ง 8 ปุ่ม) | คะแนนที่ได้: <b class="text-primary fs-6">' + (sc.score7 !== '' ? sc.score7 : '-') + ' / 30</b></div></div>' +
+                    '<div class="text-muted small d-flex align-items-center flex-wrap gap-2"><span>คะแนนเต็ม 30 คะแนน (เมื่ออนุมัติครบทั้ง 8 ปุ่ม) | คะแนนที่ได้: <b class="text-primary fs-6">' + (sc.score7 !== '' ? sc.score7 : '-') + ' / 30</b></span>' +
+                    '<button type="button" class="btn-ai-manual-subtle" title="ปรับ/ให้คะแนนครั้งที่ 7 ด้วยตนเอง" onclick="toggleManualChapterScoreBox(\'' + g.groupId + '\', 7)">✏️ ให้เอง</button></div></div>' +
                     '<button type="button" class="btn ' + (allApproved ? 'btn-success' : 'btn-secondary') + ' btn-touch btn-ai-trigger" onclick="triggerAIGrade(\'' + g.groupId + '\', \'' + g.groupName + '\', 7)">🤖 ตรวจให้คะแนนครั้งที่ 7</button>' +
+                  '</div>' +
+                  '<div id="manualChBox_' + g.groupId + '_7" class="manual-ai-inline-bar hidden">' +
+                    '<div class="d-flex align-items-center flex-wrap gap-2">' +
+                      '<input type="number" id="manualChScore_' + g.groupId + '_7" class="form-control fw-bold text-center" style="width:92px;" min="0" max="30" step="0.5" placeholder="0 - 30" value="' + (sc.score7 !== '' ? sc.score7 : '') + '" onkeydown="if(event.key===\'Enter\') submitManualChapterScore(\'' + g.groupId + '\', 7);">' +
+                      '<input type="text" id="manualChNote_' + g.groupId + '_7" class="form-control flex-grow-1" style="min-width:140px;" placeholder="หมายเหตุ (ไม่บังคับ)" onkeydown="if(event.key===\'Enter\') submitManualChapterScore(\'' + g.groupId + '\', 7);">' +
+                      '<button type="button" id="btnSaveManualCh_' + g.groupId + '_7" class="btn btn-secondary btn-sm px-3 fw-bold" onclick="submitManualChapterScore(\'' + g.groupId + '\', 7)">บันทึก</button>' +
+                      '<button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="toggleManualChapterScoreBox(\'' + g.groupId + '\', 7, false)">✕</button>' +
+                    '</div>' +
                   '</div>' +
                   (aiFb[7] ? ('<div class="small text-secondary mt-2 border-top pt-1" style="white-space: pre-wrap;">' + escapeHtml(aiFb[7]) + '</div>') : '') +
                 '</div>' +
@@ -3004,9 +3013,10 @@
     var noteEl = document.getElementById('manualChNote_' + groupId + '_' + assessmentNum);
     var btnEl = document.getElementById('btnSaveManualCh_' + groupId + '_' + assessmentNum);
 
+    var maxScore = (Number(assessmentNum) === 7) ? 30 : 10;
     var rawVal = scoreEl ? String(scoreEl.value || '').trim() : '';
-    if (rawVal === '' || isNaN(Number(rawVal)) || Number(rawVal) < 0 || Number(rawVal) > 10) {
-      showTeacherAlert('⚠️ กรุณากรอกคะแนนครั้งที่ ' + assessmentNum + ' ระหว่าง 0 ถึง 10 คะแนนครับ', 'warning');
+    if (rawVal === '' || isNaN(Number(rawVal)) || Number(rawVal) < 0 || Number(rawVal) > maxScore) {
+      showTeacherAlert('⚠️ กรุณากรอกคะแนนครั้งที่ ' + assessmentNum + ' ระหว่าง 0 ถึง ' + maxScore + ' คะแนนครับ', 'warning');
       if (scoreEl) scoreEl.focus();
       return;
     }
