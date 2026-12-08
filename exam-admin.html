@@ -743,14 +743,14 @@
             <table class="table table-bordered table-hover align-middle bg-white mb-0 small">
               <thead class="table-dark text-center">
                 <tr>
-                  <th style="width: 13%;">วันที่สอบ</th>
-                  <th style="width: 14%;">คาบ / เวลา</th>
+                  <th style="width: 12%;">วันที่สอบ</th>
+                  <th style="width: 13%;">คาบ / เวลา</th>
                   <th>กลุ่ม / ห้อง / โครงงาน</th>
-                  <th style="width: 13%;">รูปแบบการสอบ</th>
-                  <th style="width: 15%;">ประเมินสอบเค้าโครง (20)</th>
-                  <th style="width: 13%;">หมายเหตุ / คลิป</th>
-                  <th style="width: 9%;">ผู้ลงคิว</th>
-                  <th style="width: 7%;">จัดการ</th>
+                  <th style="width: 12%;">รูปแบบการสอบ</th>
+                  <th style="width: 14%;">ประเมินสอบเค้าโครง (20)</th>
+                  <th style="width: 12%;">หมายเหตุ / คลิป</th>
+                  <th style="width: 8%;">ผู้ลงคิว</th>
+                  <th style="width: 11%;">จัดการ</th>
                 </tr>
               </thead>
               <tbody id="eaAllBookingsBody">
@@ -1082,6 +1082,7 @@
         localStorage.removeItem(EA_AUTH_STORAGE_KEY);
       } catch (e) {}
       eaCloseRubricModal();
+      eaCloseEditBookingModal();
       document.getElementById('eaAppScreen').classList.add('hidden');
       document.getElementById('eaLoginScreen').classList.remove('hidden');
       var passEl = document.getElementById('eaPasswordInput');
@@ -1748,7 +1749,10 @@
           '</td>' +
           '<td class="text-center">' + whoBadge + '</td>' +
           '<td class="text-center">' +
-            '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="eaDeleteBooking(\'' + eaEscape_(b.groupId) + '\')">🗑️ ลบ</button>' +
+            '<div class="d-flex flex-column gap-1">' +
+              '<button type="button" class="btn btn-outline-primary btn-sm fw-bold py-1 px-2" style="font-size:0.78rem;" onclick="eaOpenEditBookingModal(\'' + eaEscape_(b.groupId) + '\')">✏️ แก้ไข</button>' +
+              '<button type="button" class="btn btn-outline-danger btn-sm fw-bold py-1 px-2" style="font-size:0.78rem;" onclick="eaDeleteBooking(\'' + eaEscape_(b.groupId) + '\')">🗑️ ลบ</button>' +
+            '</div>' +
           '</td>' +
         '</tr>';
       }).join('');
@@ -2421,9 +2425,339 @@
         .saveTeacherManualScores(targetGroupId, groupName, totalScore, s5Val, s6Val);
     }
 
+    // =====================================================================
+    // หน้าต่างแก้ไขคิวนัดสอบ (วันที่/เดือน/ปี, คาบ, ประเภทการสอบ, หมายเหตุ/คลิป)
+    // =====================================================================
+    var eaEditBookingState = {
+      groupId: null,
+      selectedSlotId: '',
+      originalDate: '',
+      originalSlotId: ''
+    };
+
+    var EA_MODE_LABELS = {
+      normal: 'สอบนำเสนอรูปแบบปกติ',
+      online: 'การสอบรูปแบบออนไลน์',
+      video:  'การสอบผ่านคลิปวิดีโอ'
+    };
+
+    function eaOpenEditBookingModal(groupId) {
+      var gid = String(groupId || '').trim();
+      var b = eaState.bookings.find(function(item) { return String(item.groupId) === gid; });
+      if (!b) {
+        eaShowAlert_('⚠️ ไม่พบข้อมูลคิวนัดสอบของกลุ่มนี้', 'warning');
+        return;
+      }
+
+      eaCloseEditBookingModal();
+      eaEditBookingState.groupId = gid;
+      eaEditBookingState.selectedSlotId = String(b.slotId || '').trim();
+      eaEditBookingState.originalDate = String(b.date || '').trim();
+      eaEditBookingState.originalSlotId = String(b.slotId || '').trim();
+
+      var initMode = (b.examMode === 'online' || b.examMode === 'video') ? b.examMode : 'normal';
+      var initPlainNote = (b.plainNote !== undefined) ? String(b.plainNote || '') : String(b.note || '');
+      var initVideoUrl = String(b.videoUrl || '');
+
+      var modalEl = document.createElement('div');
+      modalEl.id = 'eaEditBookingModalBackdrop';
+      modalEl.className = 'rubric-modal-backdrop';
+      modalEl.onclick = function(ev) {
+        if (ev.target === modalEl) eaCloseEditBookingModal();
+      };
+
+      modalEl.innerHTML =
+        '<div class="rubric-modal-dialog" style="max-width:780px; border-color:#6d28d9;" role="dialog" aria-modal="true" aria-labelledby="eaEditModalTitle">' +
+          '<div class="rubric-modal-header" style="background:linear-gradient(135deg, #4c1d95, #7c3aed);">' +
+            '<div class="d-flex justify-content-between align-items-start gap-2">' +
+              '<div>' +
+                '<h5 id="eaEditModalTitle" class="fw-bold m-0">✏️ แก้ไขข้อมูลการนัดสอบเค้าโครง</h5>' +
+                '<div class="mt-1 small"><strong>กลุ่ม:</strong> ' + eaEscape_(b.groupName) + ' (ห้อง ' + eaEscape_(b.room || '-') + ') | <strong>โครงงาน:</strong> ' + eaEscape_(b.projectTitle || '-') + '</div>' +
+                '<div class="mt-1"><span class="badge bg-warning text-dark">คิวเดิม: ' + eaEscape_(eaFormatThaiDate_(b.date)) + ' | ' + eaEscape_(b.slotLabel) + ' | ' + eaEscape_(b.modeLabel) + '</span></div>' +
+              '</div>' +
+              '<button type="button" class="btn btn-light btn-sm fw-bold px-3" onclick="eaCloseEditBookingModal()">✕ ปิด</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="rubric-modal-body">' +
+            '<div id="eaEditInlineAlert" class="alert alert-danger py-2 px-3 small fw-bold hidden mb-3"></div>' +
+            '<div class="row g-3 mb-3">' +
+              '<div class="col-12 col-md-6">' +
+                '<label for="eaEditDateInput" class="form-label fw-bold small mb-1">1) วันที่สอบ (วัน/เดือน/ปี)</label>' +
+                '<input type="date" id="eaEditDateInput" class="form-control fw-semibold" value="' + eaEscape_(b.date) + '" onchange="eaRefreshEditSlots_()">' +
+                '<div id="eaEditDateHint" class="form-text"></div>' +
+              '</div>' +
+              '<div class="col-12 col-md-6">' +
+                '<label for="eaEditModeSelect" class="form-label fw-bold small mb-1">2) ประเภทการสอบ</label>' +
+                '<select id="eaEditModeSelect" class="form-select fw-semibold" onchange="eaOnEditModeChange_()">' +
+                  '<option value="normal"' + (initMode === 'normal' ? ' selected' : '') + '>1) 🎤 สอบนำเสนอรูปแบบปกติ</option>' +
+                  '<option value="online"' + (initMode === 'online' ? ' selected' : '') + '>2) 💻 การสอบรูปแบบออนไลน์</option>' +
+                  '<option value="video"' + (initMode === 'video' ? ' selected' : '') + '>3) 🎬 การสอบผ่านคลิปวิดีโอ</option>' +
+                '</select>' +
+              '</div>' +
+            '</div>' +
+
+            '<div id="eaEditVideoUrlWrap" class="mb-3 p-3 rounded-3 border bg-warning-subtle' + (initMode === 'video' ? '' : ' hidden') + '">' +
+              '<label for="eaEditVideoUrlInput" class="form-label fw-bold small mb-1 text-dark">🎬 ลิงก์คลิปวิดีโอนำเสนอ (YouTube / Facebook) — เว้นว่างได้หากนักเรียนยังไม่ส่ง</label>' +
+              '<input type="url" id="eaEditVideoUrlInput" class="form-control" placeholder="https://youtu.be/... หรือ https://www.facebook.com/..." value="' + eaEscape_(initVideoUrl) + '">' +
+            '</div>' +
+
+            '<div class="mb-3">' +
+              '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
+                '<label for="eaEditSlotSelect" class="form-label fw-bold small m-0">3) เลือกคาบ / ช่วงเวลาสอบ (สูงสุด 3 กลุ่ม/คาบ)</label>' +
+                '<select id="eaEditSlotSelect" class="form-select form-select-sm" style="width:auto; max-width:100%;" onchange="eaOnEditSlotDropdownChange(this.value)"></select>' +
+              '</div>' +
+              '<div id="eaEditSlotCardsGrid" class="row g-2"></div>' +
+            '</div>' +
+
+            '<div class="mb-1">' +
+              '<label for="eaEditNoteInput" class="form-label fw-bold small mb-1">4) หมายเหตุเพิ่มเติม (ถ้ามี)</label>' +
+              '<input type="text" id="eaEditNoteInput" class="form-control" placeholder="เช่น ย้ายวันสอบ / ห้องคอม 2" value="' + eaEscape_(initPlainNote) + '">' +
+            '</div>' +
+          '</div>' +
+          '<div class="rubric-modal-footer">' +
+            '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">' +
+              '<div id="eaEditLiveSummary" class="small fw-semibold text-primary"></div>' +
+              '<div class="d-flex gap-2 flex-wrap">' +
+                '<button type="button" class="btn btn-outline-secondary fw-bold" onclick="eaCloseEditBookingModal()">ยกเลิก</button>' +
+                '<button type="button" id="eaBtnSaveEditBooking" class="btn btn-primary px-4 fw-bold shadow-sm" style="background:linear-gradient(135deg,#5b21b6,#7c3aed); border:none;" onclick="eaSubmitEditBooking()">💾 บันทึกการแก้ไข</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      document.body.appendChild(modalEl);
+      document.body.style.overflow = 'hidden';
+      eaRefreshEditSlots_();
+    }
+
+    function eaCloseEditBookingModal() {
+      var existing = document.getElementById('eaEditBookingModalBackdrop');
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      if (!document.getElementById('eaRubricModalBackdrop')) {
+        document.body.style.overflow = '';
+      }
+      eaEditBookingState.groupId = null;
+      eaEditBookingState.selectedSlotId = '';
+    }
+
+    function eaOnEditModeChange_() {
+      var modeSel = document.getElementById('eaEditModeSelect');
+      var videoWrap = document.getElementById('eaEditVideoUrlWrap');
+      if (videoWrap && modeSel) {
+        videoWrap.classList.toggle('hidden', modeSel.value !== 'video');
+      }
+      eaUpdateEditLiveSummary_();
+    }
+
+    function eaRefreshEditSlots_() {
+      var dateEl = document.getElementById('eaEditDateInput');
+      var slotSel = document.getElementById('eaEditSlotSelect');
+      var gridEl = document.getElementById('eaEditSlotCardsGrid');
+      var hintEl = document.getElementById('eaEditDateHint');
+      if (!dateEl || !slotSel) return;
+
+      var ymd = dateEl.value;
+      var targetGid = String(eaEditBookingState.groupId || '');
+      var dow = -1;
+      var holidayObj = null;
+
+      if (ymd) {
+        var parts = ymd.split('-');
+        if (parts.length === 3) {
+          dow = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).getDay();
+        }
+        holidayObj = (eaState.config.holidays || []).find(function(h) { return String(h.date) === ymd; });
+      }
+
+      if (hintEl) {
+        if (!ymd) hintEl.innerHTML = '';
+        else if (holidayObj) hintEl.innerHTML = '<span class="text-danger fw-bold">🚫 วันหยุด/กิจกรรม: ' + eaEscape_(holidayObj.reason) + ' (ครูยังจัดลงได้)</span>';
+        else if (dow === 0 || dow === 6) hintEl.innerHTML = '<span class="text-primary fw-bold">📅 ' + eaEscape_(eaFormatThaiDate_(ymd)) + ' (เสาร์–อาทิตย์ / เฉพาะครูจัดได้)</span>';
+        else hintEl.innerHTML = '<span class="text-success fw-semibold">📅 ' + eaEscape_(eaFormatThaiDate_(ymd)) + '</span>';
+      }
+
+      var schedDay = (dow >= 1 && dow <= 5 && eaState.config.teachingSchedule[String(dow)]) ? eaState.config.teachingSchedule[String(dow)] : {};
+      var firstAvailableId = '';
+      var selectedIsValid = false;
+
+      slotSel.innerHTML = '';
+
+      eaState.timeSlots.forEach(function(slot) {
+        // นับเฉพาะกลุ่มอื่นในคาบนั้น (ไม่นับกลุ่มที่กำลังแก้ไขอยู่ เพื่อให้เลือกคาบเดิมได้เสมอ)
+        var otherBookings = eaState.bookings.filter(function(b) {
+          return String(b.date) === String(ymd) && String(b.slotId) === String(slot.id) && String(b.groupId) !== targetGid;
+        });
+        var otherCount = otherBookings.length;
+        var isFull = otherCount >= eaState.maxPerSlot;
+        var isBlocked = Boolean(schedDay[slot.id]);
+        var isOriginalSlot = (String(ymd) === eaEditBookingState.originalDate && String(slot.id) === eaEditBookingState.originalSlotId);
+
+        if (!isFull && !firstAvailableId) firstAvailableId = slot.id;
+        if (!isFull && eaEditBookingState.selectedSlotId === slot.id) selectedIsValid = true;
+
+        var opt = document.createElement('option');
+        opt.value = slot.id;
+        opt.text = slot.label + ' (' + slot.time + ')' +
+          (isOriginalSlot ? ' [⭐ คาบเดิม]' : (isBlocked ? ' [🔒 คาบสอน]' : ' [🟢 คาบว่าง]')) +
+          ' (' + otherCount + '/' + eaState.maxPerSlot + ' กลุ่มอื่น)' + (isFull ? ' - เต็มแล้ว' : '');
+        if (isFull) opt.disabled = true;
+        slotSel.appendChild(opt);
+      });
+
+      if (!selectedIsValid) {
+        eaEditBookingState.selectedSlotId = firstAvailableId;
+      }
+      if (eaEditBookingState.selectedSlotId) {
+        slotSel.value = eaEditBookingState.selectedSlotId;
+      }
+
+      var cardsHtml = '';
+      eaState.timeSlots.forEach(function(slot) {
+        var otherBookings = eaState.bookings.filter(function(b) {
+          return String(b.date) === String(ymd) && String(b.slotId) === String(slot.id) && String(b.groupId) !== targetGid;
+        });
+        var otherCount = otherBookings.length;
+        var isFull = otherCount >= eaState.maxPerSlot;
+        var isBlocked = Boolean(schedDay[slot.id]);
+        var isOriginalSlot = (String(ymd) === eaEditBookingState.originalDate && String(slot.id) === eaEditBookingState.originalSlotId);
+        var isSel = (eaEditBookingState.selectedSlotId === slot.id && !isFull);
+
+        var cls = 'ea-slot-pick-card';
+        if (isFull) cls += ' is-full';
+        else if (isBlocked) cls += ' is-blocked';
+        if (isSel) cls += ' is-selected';
+
+        var badge = isFull
+          ? '<span class="badge bg-danger">เต็ม ' + otherCount + '/' + eaState.maxPerSlot + '</span>'
+          : (isSel
+              ? '<span class="badge bg-success">✅ เลือกอยู่</span>'
+              : (isOriginalSlot
+                  ? '<span class="badge bg-primary">⭐ คาบเดิม</span>'
+                  : (isBlocked
+                      ? '<span class="badge bg-warning text-dark">🔒 คาบสอน</span>'
+                      : '<span class="badge bg-success-subtle text-success border border-success">🟢 ว่าง</span>')));
+
+        var otherNames = otherBookings.length > 0
+          ? 'กลุ่มอื่น: ' + otherBookings.map(function(b) { return eaEscape_(b.groupName); }).join(', ')
+          : '<span class="text-muted">' + (isOriginalSlot ? 'มีเฉพาะกลุ่มนี้ในคาบเดิม' : 'ยังไม่มีกลุ่มอื่นในคาบนี้') + '</span>';
+
+        cardsHtml += '<div class="col-12 col-sm-6 col-lg-4">' +
+          '<button type="button" class="' + cls + '" ' + (isFull ? 'disabled' : 'onclick="eaSelectEditSlot(\'' + slot.id + '\')"') + '>' +
+            '<div class="d-flex justify-content-between align-items-center gap-1">' +
+              '<span class="fw-bold text-dark">' + eaEscape_(slot.label) + '</span>' +
+              badge +
+            '</div>' +
+            '<div class="small text-secondary mt-1">⏰ ' + eaEscape_(slot.time) + ' (' + otherCount + '/' + eaState.maxPerSlot + ' กลุ่มอื่น)</div>' +
+            '<div class="small text-truncate mt-1" style="font-size:0.76rem;">' + otherNames + '</div>' +
+          '</button>' +
+        '</div>';
+      });
+
+      if (gridEl) gridEl.innerHTML = cardsHtml;
+      eaUpdateEditLiveSummary_();
+    }
+
+    function eaSelectEditSlot(slotId) {
+      eaEditBookingState.selectedSlotId = slotId;
+      var slotSel = document.getElementById('eaEditSlotSelect');
+      if (slotSel) slotSel.value = slotId;
+      eaRefreshEditSlots_();
+    }
+
+    function eaOnEditSlotDropdownChange(slotId) {
+      eaEditBookingState.selectedSlotId = slotId;
+      eaRefreshEditSlots_();
+    }
+
+    function eaUpdateEditLiveSummary_() {
+      var sumEl = document.getElementById('eaEditLiveSummary');
+      if (!sumEl) return;
+      var ymd = (document.getElementById('eaEditDateInput') && document.getElementById('eaEditDateInput').value) || '';
+      var mode = (document.getElementById('eaEditModeSelect') && document.getElementById('eaEditModeSelect').value) || 'normal';
+      var slotObj = eaState.timeSlots.find(function(s) { return s.id === eaEditBookingState.selectedSlotId; });
+      sumEl.innerText = 'คิวใหม่: ' + (ymd ? eaFormatThaiDate_(ymd) : '-') +
+        ' | ' + (slotObj ? slotObj.label : 'กรุณาเลือกคาบ') +
+        ' | ' + (EA_MODE_LABELS[mode] || mode);
+    }
+
+    function eaSubmitEditBooking() {
+      var errEl = document.getElementById('eaEditInlineAlert');
+      if (errEl) errEl.classList.add('hidden');
+
+      var gid = String(eaEditBookingState.groupId || '').trim();
+      var dateVal = (document.getElementById('eaEditDateInput').value || '').trim();
+      var slotId = (document.getElementById('eaEditSlotSelect').value || eaEditBookingState.selectedSlotId || '').trim();
+      var modeVal = (document.getElementById('eaEditModeSelect').value || 'normal').trim();
+      var plainNote = (document.getElementById('eaEditNoteInput').value || '').trim();
+      var videoUrlRaw = (document.getElementById('eaEditVideoUrlInput') && document.getElementById('eaEditVideoUrlInput').value || '').trim();
+
+      if (!gid) return;
+      if (!dateVal) {
+        if (errEl) { errEl.innerText = '⚠️ กรุณาเลือกวันที่สอบให้ครบถ้วนครับ'; errEl.classList.remove('hidden'); }
+        return;
+      }
+      if (!slotId) {
+        if (errEl) { errEl.innerText = '⚠️ กรุณาเลือกคาบสอบที่ยังไม่เต็ม 3 กลุ่มครับ'; errEl.classList.remove('hidden'); }
+        return;
+      }
+
+      // ประกอบหมายเหตุพร้อมลิงก์คลิปวิดีโอ (กรณีเลือกรูปแบบสอบผ่านคลิปวิดีโอ)
+      var finalNote = plainNote;
+      if (modeVal === 'video' && videoUrlRaw) {
+        var cleanUrl = eaNormalizeMeetUrl_(videoUrlRaw);
+        if (!cleanUrl) {
+          if (errEl) { errEl.innerText = '⚠️ รูปแบบลิงก์คลิปวิดีโอไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง'; errEl.classList.remove('hidden'); }
+          return;
+        }
+        finalNote = plainNote ? ('ลิงก์คลิป: ' + cleanUrl + ' | ' + plainNote) : ('ลิงก์คลิป: ' + cleanUrl);
+      }
+
+      var btn = document.getElementById('eaBtnSaveEditBooking');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = '⏳ กำลังบันทึกการแก้ไข...';
+      }
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerText = '💾 บันทึกการแก้ไข';
+          }
+          if (res && res.success) {
+            eaCloseEditBookingModal();
+            if (res.data) eaApplyExamScheduleData_(res.data, true);
+            eaShowAlert_('✅ อัปเดตข้อมูลการนัดสอบเรียบร้อยแล้ว!', 'success');
+          } else {
+            if (errEl) {
+              errEl.innerText = '❌ บันทึกไม่สำเร็จ: ' + ((res && res.message) ? res.message : 'ไม่ทราบสาเหตุ');
+              errEl.classList.remove('hidden');
+            }
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerText = '💾 บันทึกการแก้ไข';
+          }
+          if (errEl) {
+            errEl.innerText = '❌ เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + (err.message || err);
+            errEl.classList.remove('hidden');
+          }
+        })
+        .bookExamSlotByTeacher({
+          groupId: gid,
+          date: dateVal,
+          slotId: slotId,
+          examMode: modeVal,
+          note: finalNote
+        });
+    }
+
     document.addEventListener('keydown', function(ev) {
-      if (ev.key === 'Escape' && document.getElementById('eaRubricModalBackdrop')) {
-        eaCloseRubricModal();
+      if (ev.key === 'Escape') {
+        if (document.getElementById('eaEditBookingModalBackdrop')) eaCloseEditBookingModal();
+        if (document.getElementById('eaRubricModalBackdrop')) eaCloseRubricModal();
       }
     });
 
