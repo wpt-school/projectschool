@@ -1,0 +1,2444 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>ตั้งค่าการนัดสอบเค้าโครง (นอกเวลา) & จัดตารางสอบรายกลุ่ม</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- ตัวเชื่อม API สำหรับรันบน GitHub Pages (ใช้ API เดียวกับระบบหลัก) -->
+  <script src="./api-bridge.js"></script>
+
+  <style>
+    :root {
+      --ea-primary: #5b21b6;
+      --ea-primary-light: #7c3aed;
+      --ea-primary-soft: #f5f3ff;
+      --ea-success: #15803d;
+      --ea-bg: #f1f5f9;
+      --ea-card-radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Sarabun', sans-serif;
+      background: linear-gradient(180deg, #eef2ff 0%, #f1f5f9 260px, #f8fafc 100%);
+      color: #1e293b;
+      min-height: 100vh;
+      margin: 0;
+      padding-bottom: 48px;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .ea-shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px 16px;
+    }
+
+    /* ---------------- หน้าจอเข้าสู่ระบบครูผู้สอน ---------------- */
+    .ea-login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+    }
+
+    .ea-login-card {
+      width: 100%;
+      max-width: 460px;
+      background: #ffffff;
+      border-radius: 22px;
+      box-shadow: 0 20px 50px rgba(91, 33, 182, 0.14);
+      border-top: 6px solid var(--ea-primary-light);
+      padding: 32px 28px;
+    }
+
+    .ea-logo-lg {
+      width: 90px;
+      height: auto;
+      display: block;
+      margin: 0 auto 12px auto;
+    }
+
+    .ea-logo-sm {
+      width: 58px;
+      height: 58px;
+      object-fit: contain;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 14px;
+      padding: 4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+      flex-shrink: 0;
+    }
+
+    /* ---------------- ส่วนหัว Hero Dashboard ---------------- */
+    .ea-hero {
+      background: linear-gradient(135deg, #4c1d95 0%, #6d28d9 52%, #7c3aed 100%);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 22px 24px;
+      box-shadow: 0 12px 30px rgba(76, 29, 149, 0.22);
+      margin-bottom: 18px;
+    }
+
+    .ea-hero-actions .btn {
+      border-radius: 10px;
+      font-weight: 700;
+      min-height: 40px;
+    }
+
+    /* ---------------- การ์ดสรุป KPI 4 ช่อง ---------------- */
+    .ea-kpi-card {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 16px 18px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .ea-kpi-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    .ea-kpi-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #64748b;
+    }
+
+    .ea-kpi-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      line-height: 1.25;
+      margin: 4px 0;
+    }
+
+    .ea-kpi-sub {
+      font-size: 0.82rem;
+      color: #475569;
+    }
+
+    /* ---------------- กล่องควบคุมด่วน (ปุ่มหน้าแรก + Google Meet) ---------------- */
+    .ea-quick-card {
+      border-radius: 16px;
+      padding: 16px 18px;
+      border: 2px solid #cbd5e1;
+      background: #ffffff;
+      height: 100%;
+      transition: all 0.2s ease;
+    }
+
+    .ea-quick-card.is-open {
+      background: #f0fdf4;
+      border-color: #86efac;
+    }
+
+    .ea-quick-card.is-closed {
+      background: #fef2f2;
+      border-color: #fca5a5;
+    }
+
+    .ea-quick-card.is-meet {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+
+    .ea-big-switch .form-check-input {
+      width: 3.3em;
+      height: 1.7em;
+      cursor: pointer;
+    }
+
+    /* ---------------- แถบนำทาง 4 แท็บหลัก ---------------- */
+    .ea-main-card {
+      background: #ffffff;
+      border-radius: 20px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+    }
+
+    .ea-tab-bar {
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .ea-tab-btn {
+      border-radius: 12px;
+      font-weight: 700;
+      padding: 10px 16px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 2px solid transparent;
+      transition: all 0.15s ease;
+    }
+
+    .ea-tab-body {
+      padding: 20px;
+    }
+
+    /* ---------------- ฟอร์มและตัวกรอง ---------------- */
+    .form-control, .form-select {
+      border-radius: 10px;
+      min-height: 42px;
+      font-size: 0.96rem;
+    }
+
+    .ea-filter-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+
+    .ea-filter-box .form-control,
+    .ea-filter-box .form-select {
+      font-size: 0.9rem;
+      min-height: 38px;
+      padding: 6px 10px;
+      background: #ffffff;
+    }
+
+    .ea-chip-btn {
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 5px 14px;
+    }
+
+    .ea-row-graded {
+      background-color: #f0fdf4 !important;
+    }
+
+    /* ---------------- ตารางสอน 5 วัน x 9 คาบ ---------------- */
+    .ea-timetable th {
+      background: var(--ea-primary-soft);
+      color: #4c1d95;
+      font-weight: 700;
+      vertical-align: middle;
+      text-align: center;
+    }
+
+    .ea-timetable th.ea-day-toggle {
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .ea-timetable th.ea-day-toggle:hover {
+      background: #ede9fe;
+    }
+
+    .ea-cell-btn {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 6px 4px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .ea-cell-open {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+
+    .ea-cell-open:hover {
+      background: #d1fae5;
+      transform: translateY(-1px);
+    }
+
+    .ea-cell-blocked {
+      background: #fef2f2;
+      border-color: #fca5a5;
+      color: #991b1b;
+    }
+
+    .ea-cell-blocked:hover {
+      background: #fee2e2;
+      transform: translateY(-1px);
+    }
+
+    .ea-lunch-row td, .ea-lunch-row th {
+      background-color: #fffbeb !important;
+    }
+
+    /* ---------------- การ์ดเลือกคาบสอบสำหรับครูลงคิวเอง ---------------- */
+    .ea-slot-pick-card {
+      width: 100%;
+      border: 2px solid #cbd5e1;
+      border-left: 5px solid #15803d;
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #ffffff;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .ea-slot-pick-card:hover:not(:disabled) {
+      border-color: #15803d;
+      background: #f0fdf4;
+      transform: translateY(-1px);
+    }
+
+    .ea-slot-pick-card.is-selected {
+      border-color: #15803d !important;
+      background: #dcfce7 !important;
+      box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.22);
+    }
+
+    .ea-slot-pick-card.is-blocked {
+      border-left-color: #f59e0b;
+      background: #fffbeb;
+    }
+
+    .ea-slot-pick-card.is-full {
+      border-left-color: #dc2626;
+      background: #fef2f2;
+      opacity: 0.72;
+      cursor: not-allowed;
+    }
+
+    /* ---------------- หน้าต่าง Scoring Rubric สอบเค้าโครง (20 คะแนน) ---------------- */
+    .rubric-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10050;
+      background: rgba(15, 23, 42, 0.68);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow-y: auto;
+    }
+
+    .rubric-modal-dialog {
+      background: #f8fafc;
+      width: 100%;
+      max-width: 980px;
+      max-height: 92vh;
+      border-radius: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 2px solid #1b5e20;
+    }
+
+    .rubric-modal-header {
+      background: linear-gradient(135deg, #1b5e20, #2e7d32);
+      color: #ffffff;
+      padding: 16px 20px;
+      flex-shrink: 0;
+    }
+
+    .rubric-modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      flex: 1 1 auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .rubric-modal-footer {
+      background: #ffffff;
+      border-top: 1px solid #dee2e6;
+      padding: 14px 20px;
+      flex-shrink: 0;
+    }
+
+    .rubric-criterion-card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .rubric-criterion-card.rubric-missing {
+      border: 2px solid #dc3545 !important;
+      box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.15);
+      background: #fff5f5;
+    }
+
+    .rubric-level-btn {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      text-align: left;
+      width: 100%;
+      height: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 2px solid #dee2e6;
+      background: #ffffff;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      min-height: 104px;
+    }
+
+    .rubric-level-btn:hover {
+      border-color: #94a3b8;
+      background: #f8fafc;
+      transform: translateY(-1px);
+    }
+
+    .rubric-level-btn .rubric-lvl-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 0.94rem;
+      margin-bottom: 6px;
+    }
+
+    .rubric-level-btn .rubric-lvl-desc {
+      font-size: 0.84rem;
+      line-height: 1.48;
+      color: #475569;
+    }
+
+    .rubric-level-btn.selected-4 {
+      border-color: #198754;
+      background: #e8f5e9;
+      box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.18);
+    }
+    .rubric-level-btn.selected-4 .rubric-lvl-head { color: #146c43; }
+
+    .rubric-level-btn.selected-3 {
+      border-color: #0d6efd;
+      background: #e7f1ff;
+      box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.18);
+    }
+    .rubric-level-btn.selected-3 .rubric-lvl-head { color: #0a58ca; }
+
+    .rubric-level-btn.selected-2 {
+      border-color: #fd7e14;
+      background: #fff4e6;
+      box-shadow: 0 0 0 3px rgba(253, 126, 20, 0.2);
+    }
+    .rubric-level-btn.selected-2 .rubric-lvl-head { color: #b45309; }
+
+    .rubric-level-btn.selected-1 {
+      border-color: #dc3545;
+      background: #fdecec;
+      box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.18);
+    }
+    .rubric-level-btn.selected-1 .rubric-lvl-head { color: #b02a37; }
+
+    .ea-toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 10500;
+      max-width: 420px;
+      display: none;
+    }
+
+    @media (max-width: 768px) {
+      .ea-hero { padding: 18px 16px; }
+      .ea-tab-body { padding: 14px; }
+      .ea-tab-btn { flex: 1 1 calc(50% - 8px); justify-content: center; font-size: 0.9rem; padding: 9px 10px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =====================================================================
+       หน้าจอที่ 1: ยืนยันตัวตนครูผู้สอน (ป้องกันนักเรียนเข้าถึงหน้าตั้งค่า)
+       ===================================================================== -->
+  <div id="eaLoginScreen" class="ea-login-wrap">
+    <div class="ea-login-card">
+      <img src="https://i.ibb.co/FqhdPDpB/logo.png" alt="ตราโรงเรียนวาปีปทุม" class="ea-logo-lg">
+      <h5 class="fw-bold text-center mb-1" style="color:#4c1d95;">📅 ระบบจัดการนัดสอบเค้าโครง (นอกเวลา)</h5>
+      <div id="eaLoginCourseSubtitle" class="text-center text-muted small mb-4">
+        รายวิชา โครงงานอาชีพ รหัสวิชา ง30202 | สำหรับครูผู้สอน
+      </div>
+
+      <div id="eaLoginAlert" class="alert alert-danger small fw-semibold hidden" role="alert"></div>
+
+      <form id="eaLoginForm" onsubmit="eaHandleAdminLogin(event)">
+        <div class="mb-3">
+          <label for="eaUsernameInput" class="form-label fw-bold small">ชื่อผู้ใช้งาน (Admin)</label>
+          <input type="text" id="eaUsernameInput" class="form-control" placeholder="กรอกชื่อผู้ใช้งานครูผู้สอน" autocomplete="username" required>
+        </div>
+        <div class="mb-3">
+          <label for="eaPasswordInput" class="form-label fw-bold small">รหัสผ่านครูผู้สอน</label>
+          <input type="password" id="eaPasswordInput" class="form-control" placeholder="กรอกรหัสผ่าน" autocomplete="current-password" required>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="eaRememberMeCheck" checked>
+          <label class="form-check-label small text-secondary" for="eaRememberMeCheck">
+            จดจำการเข้าสู่ระบบบนอุปกรณ์นี้ (ไม่ต้องล็อกอินซ้ำทุกครั้ง)
+          </label>
+        </div>
+        <button type="submit" id="eaLoginSubmitBtn" class="btn btn-primary w-100 fw-bold py-2 shadow-sm" style="background:linear-gradient(135deg,#5b21b6,#7c3aed); border:none; border-radius:12px; min-height:46px;">
+          🔐 เข้าสู่ระบบจัดการนัดสอบเค้าโครง
+        </button>
+      </form>
+
+      <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top small">
+        <a href="./index.html" class="text-decoration-none text-secondary fw-semibold">← กลับหน้าแรกนักเรียน</a>
+        <a href="./index.html?page=teacher" class="text-decoration-none fw-semibold" style="color:#5b21b6;">👨‍🏫 ไปหน้าต่างครูผู้สอนทั้งหมด</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       หน้าจอที่ 2: พื้นที่ทำงานจัดการนัดสอบเค้าโครง (แสดงหลังยืนยันตัวตนครูแล้ว)
+       ===================================================================== -->
+  <div id="eaAppScreen" class="ea-shell hidden">
+
+    <!-- ส่วนหัว Hero -->
+    <div class="ea-hero d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-3">
+        <img src="https://i.ibb.co/FqhdPDpB/logo.png" alt="ตราโรงเรียนวาปีปทุม" class="ea-logo-sm">
+        <div>
+          <h4 class="fw-bold m-0">📅 ตั้งค่าการนัดสอบเค้าโครง (นอกเวลา) & จัดตารางสอบรายกลุ่ม</h4>
+          <div id="eaHeroCourseSubtitle" class="small text-light opacity-90 mt-1">
+            รายวิชา โครงงานอาชีพ รหัสวิชา ง30202 | ภาคเรียนที่ 2 ปีการศึกษา 2569 | ครูผู้สอน นายธนโชติ จันทรังษี
+          </div>
+          <div id="eaLastSyncLabel" class="small text-warning mt-1 fw-semibold">⏳ กำลังโหลดข้อมูลจากระบบ...</div>
+        </div>
+      </div>
+
+      <div class="ea-hero-actions d-flex flex-wrap gap-2">
+        <button type="button" id="eaRefreshAllBtn" class="btn btn-light text-dark shadow-sm" onclick="eaLoadAllData(true)">
+          🔄 ซิงค์ล่าสุด
+        </button>
+        <a href="./index.html?page=teacher" class="btn btn-warning text-dark shadow-sm">
+          👨‍🏫 หน้าครูทั้งหมด
+        </a>
+        <a href="./index.html" class="btn btn-outline-light">
+          🏠 หน้าแรก
+        </a>
+        <button type="button" class="btn btn-danger shadow-sm" onclick="eaHandleLogout()">
+          🚪 ออก
+        </button>
+      </div>
+    </div>
+
+    <!-- แถบแจ้งเตือนหลัก -->
+    <div id="eaMainAlert" class="alert hidden shadow-sm mb-3" role="alert"></div>
+
+    <!-- แถบ KPI สรุปภาพรวม 4 ช่อง -->
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-lg-3">
+        <div class="ea-kpi-card">
+          <div class="ea-kpi-label">📅 นัดสอบแล้ว</div>
+          <div class="ea-kpi-value text-primary" id="eaKpiBooked">0 / 0</div>
+          <div class="ea-kpi-sub d-flex justify-content-between align-items-center flex-wrap gap-1">
+            <span id="eaKpiUnbookedText">ยังไม่นัด 0 กลุ่ม</span>
+            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 fw-bold" style="font-size:0.74rem;" onclick="eaToggleUnbookedDrawer()">ดูรายชื่อ</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-lg-3">
+        <div class="ea-kpi-card">
+          <div class="ea-kpi-label">📋 ประเมินสอบเค้าโครง (20)</div>
+          <div class="ea-kpi-value text-success" id="eaKpiGraded">0 กลุ่ม</div>
+          <div class="ea-kpi-sub" id="eaKpiUngradedText">⏳ รอให้คะแนน 0 กลุ่ม</div>
+        </div>
+      </div>
+
+      <div class="col-6 col-lg-3">
+        <div class="ea-kpi-card">
+          <div class="ea-kpi-label">🎯 แยกตามรูปแบบการสอบ</div>
+          <div class="d-flex flex-wrap gap-1 my-1" id="eaKpiModes">
+            <span class="badge bg-success">🎤 ปกติ 0</span>
+            <span class="badge bg-info text-dark">💻 ออนไลน์ 0</span>
+            <span class="badge bg-warning text-dark">🎬 คลิป 0</span>
+          </div>
+          <div class="ea-kpi-sub" id="eaKpiTodayCount">วันนี้มีคิวสอบ 0 กลุ่ม</div>
+        </div>
+      </div>
+
+      <div class="col-6 col-lg-3">
+        <div class="ea-kpi-card">
+          <div class="ea-kpi-label">🔘 สถานะระบบหน้าแรก</div>
+          <div class="my-1">
+            <span id="eaKpiPublicStatusBadge" class="badge bg-success fs-6 px-3 py-1">🟢 เปิดรับจอง</span>
+          </div>
+          <div class="ea-kpi-sub" id="eaKpiHolidayCount">วันหยุด/กิจกรรมที่ตั้งไว้ 0 วัน</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- กล่องควบคุมด่วน 2 ช่องเคียงกัน (ปุ่มหน้าแรก + ห้อง Google Meet) -->
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-lg-5">
+        <div id="eaPublicBtnBox" class="ea-quick-card is-open d-flex flex-column justify-content-between">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <div>
+              <div class="fw-bold text-dark">🔘 ปุ่ม "📅 นัดสอบเค้าโครง (นอกเวลา)" บนหน้าแรก</div>
+              <div class="small text-muted mt-1">ปิดสวิตช์เมื่อยังไม่เปิดรับจองหรือครบกำหนดแล้ว (ครูยังจัดลงคิวเองได้ตลอด)</div>
+            </div>
+            <div class="form-check form-switch ea-big-switch m-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="eaEnablePublicBtnSwitch" checked onchange="eaOnTogglePublicButton(this.checked)">
+            </div>
+          </div>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 border-top">
+            <span id="eaPublicBtnBadge" class="badge bg-success px-3 py-2">🟢 เปิดแสดงปุ่มให้นักเรียน</span>
+            <button type="button" id="eaPublicBtnAction" class="btn btn-outline-danger btn-sm fw-bold px-3" onclick="eaClickTogglePublicButton()">
+              🔴 ปิดซ่อนปุ่มหน้าแรก
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-lg-7">
+        <div class="ea-quick-card is-meet d-flex flex-column justify-content-between">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <label for="eaOnlineMeetUrlInput" class="form-label fw-bold text-primary m-0">
+              🎥 ลิงก์ห้องสอบ Google Meet ประจำของครู (แสดงอัตโนมัติเมื่อเลือกสอบออนไลน์)
+            </label>
+            <span id="eaMeetStatusBadge" class="badge bg-secondary">ยังไม่ได้ตั้งค่าลิงก์</span>
+          </div>
+          <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-6">
+              <input type="url" id="eaOnlineMeetUrlInput" class="form-control" placeholder="https://meet.google.com/xxx-xxxx-xxx" oninput="eaOnMeetUrlInputChange()">
+            </div>
+            <div class="col-4 col-md-2">
+              <button type="button" id="eaSaveMeetBtn" class="btn btn-primary w-100 fw-bold" style="min-height:42px;" onclick="eaSaveConfigToServer('meet')">💾 บันทึก</button>
+            </div>
+            <div class="col-4 col-md-2">
+              <button type="button" class="btn btn-outline-primary w-100 fw-bold" style="min-height:42px;" onclick="eaTestOpenMeetUrl()">🔗 เปิดห้อง</button>
+            </div>
+            <div class="col-4 col-md-2">
+              <button type="button" class="btn btn-outline-secondary w-100 fw-bold" style="min-height:42px;" onclick="eaCopyMeetUrl()">📋 คัดลอก</button>
+            </div>
+          </div>
+          <div class="small text-secondary mt-2">
+            * แนะนำตั้งสิทธิ์ห้อง Meet เป็น <b>"จำกัด / ต้องขออนุญาตเข้าร่วม (Ask to join)"</b> เพื่อรับสอบทีละกลุ่ม
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- กล่องแสดงรายชื่อกลุ่มที่ยังไม่ได้นัดสอบ (พับซ่อนได้) -->
+    <div id="eaUnbookedDrawer" class="card border-warning shadow-sm mb-4 hidden" style="border-radius:16px; overflow:hidden;">
+      <div class="card-header bg-warning-subtle d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 px-3">
+        <div class="fw-bold text-dark">📌 รายชื่อกลุ่มที่ยังไม่ได้นัดสอบเค้าโครง (<span id="eaUnbookedDrawerCount">0</span> กลุ่ม)</div>
+        <div class="d-flex gap-2 align-items-center">
+          <select id="eaUnbookedRoomFilter" class="form-select form-select-sm" style="min-height:32px; width:auto;" onchange="eaRenderUnbookedList()">
+            <option value="ALL">ทุกห้องเรียน</option>
+          </select>
+          <button type="button" class="btn btn-outline-dark btn-sm fw-bold" onclick="eaToggleUnbookedDrawer(false)">✕ ซ่อน</button>
+        </div>
+      </div>
+      <div class="card-body p-3 bg-white">
+        <div id="eaUnbookedListContainer" class="row g-2"></div>
+      </div>
+    </div>
+
+    <!-- กล่องเนื้อหาหลัก 4 แท็บ -->
+    <div class="ea-main-card">
+      <div class="ea-tab-bar">
+        <button type="button" id="eaTabBtn_bookings" class="btn ea-tab-btn btn-primary" onclick="eaSwitchTab('bookings')">
+          📋 ตารางคิวสอบ & ประเมิน (20) <span id="eaTabBadgeBookings" class="badge bg-light text-primary ms-1">0</span>
+        </button>
+        <button type="button" id="eaTabBtn_manual" class="btn ea-tab-btn btn-outline-success" onclick="eaSwitchTab('manual')">
+          👨‍🏫 ครูลงกลุ่มสอบเอง
+        </button>
+        <button type="button" id="eaTabBtn_timetable" class="btn ea-tab-btn btn-outline-primary" onclick="eaSwitchTab('timetable')">
+          🗓️ ตารางสอน (จ.–ศ.) <span id="eaTabUnsavedDot" class="badge bg-danger ms-1 hidden">ยังไม่บันทึก</span>
+        </button>
+        <button type="button" id="eaTabBtn_holidays" class="btn ea-tab-btn btn-outline-danger" onclick="eaSwitchTab('holidays')">
+          🚫 วันหยุด / วันกิจกรรม <span id="eaTabBadgeHolidays" class="badge bg-danger-subtle text-danger ms-1">0</span>
+        </button>
+      </div>
+
+      <div class="ea-tab-body">
+
+        <!-- =========================================================
+             แท็บที่ 1: ตารางคิวนัดสอบทั้งหมด & ประเมินสอบเค้าโครง (20 คะแนน)
+             ========================================================= -->
+        <div id="eaTabPane_bookings">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+              <span class="small fw-bold text-secondary">ทางลัด:</span>
+              <button type="button" id="eaChipAll" class="btn btn-dark ea-chip-btn" onclick="eaQuickFilter('all')">ทั้งหมด</button>
+              <button type="button" id="eaChipToday" class="btn btn-outline-primary ea-chip-btn" onclick="eaQuickFilter('today')">📅 วันนี้</button>
+              <button type="button" id="eaChipTomorrow" class="btn btn-outline-info ea-chip-btn" onclick="eaQuickFilter('tomorrow')">📆 พรุ่งนี้</button>
+              <button type="button" id="eaChipUngraded" class="btn btn-outline-warning text-dark ea-chip-btn" onclick="eaQuickFilter('ungraded')">⏳ รอให้คะแนน</button>
+            </div>
+            <div id="eaBookingsSummaryBadges" class="d-flex gap-2 flex-wrap align-items-center">
+              <span class="badge bg-secondary px-2 py-1">ทั้งหมด 0 กลุ่ม</span>
+            </div>
+          </div>
+
+          <!-- แถบตัวกรองละเอียด -->
+          <div class="ea-filter-box">
+            <div class="row g-2 align-items-end">
+              <div class="col-6 col-md-4 col-lg-2">
+                <label class="form-label small fw-bold text-dark mb-1">📅 วันที่สอบ</label>
+                <input type="date" id="eaFilterBookingDate" class="form-control form-control-sm" onchange="eaRenderBookingsTable()">
+              </div>
+              <div class="col-6 col-md-4 col-lg-2">
+                <label class="form-label small fw-bold text-primary mb-1">📝 ประเภทการสอบ</label>
+                <select id="eaFilterExamMode" class="form-select form-select-sm" onchange="eaRenderBookingsTable()">
+                  <option value="ALL">ทุกประเภทการสอบ</option>
+                  <option value="normal">🎤 รูปแบบปกติ</option>
+                  <option value="online">💻 รูปแบบออนไลน์</option>
+                  <option value="video">🎬 ผ่านคลิปวิดีโอ</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-4 col-lg-2">
+                <label class="form-label small fw-bold text-success mb-1">🏫 ห้องเรียน</label>
+                <select id="eaFilterRoom" class="form-select form-select-sm" onchange="eaRenderBookingsTable()">
+                  <option value="ALL">ทุกห้องเรียน</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-4 col-lg-2">
+                <label class="form-label small fw-bold text-warning-emphasis mb-1">📊 สถานะคะแนน</label>
+                <select id="eaFilterGradedStatus" class="form-select form-select-sm" onchange="eaRenderBookingsTable()">
+                  <option value="ALL">ทุกสถานะคะแนน</option>
+                  <option value="UNGRADED">⏳ ยังไม่ได้ให้คะแนน</option>
+                  <option value="GRADED">✅ ให้คะแนนแล้ว</option>
+                </select>
+              </div>
+              <div class="col-8 col-md-5 col-lg-3">
+                <label class="form-label small fw-bold text-secondary mb-1">🔍 ค้นหากลุ่ม / ชื่อโครงงาน</label>
+                <input type="text" id="eaFilterSearchText" class="form-control form-control-sm" placeholder="พิมพ์ชื่อกลุ่มหรือชื่อโครงงาน..." oninput="eaRenderBookingsTable()">
+              </div>
+              <div class="col-4 col-md-3 col-lg-1">
+                <button type="button" class="btn btn-outline-secondary btn-sm w-100 fw-bold" style="min-height:38px;" onclick="eaResetBookingFilters()" title="ล้างตัวกรองทั้งหมด">
+                  🔄 ล้าง
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle bg-white mb-0 small">
+              <thead class="table-dark text-center">
+                <tr>
+                  <th style="width: 13%;">วันที่สอบ</th>
+                  <th style="width: 14%;">คาบ / เวลา</th>
+                  <th>กลุ่ม / ห้อง / โครงงาน</th>
+                  <th style="width: 13%;">รูปแบบการสอบ</th>
+                  <th style="width: 15%;">ประเมินสอบเค้าโครง (20)</th>
+                  <th style="width: 13%;">หมายเหตุ / คลิป</th>
+                  <th style="width: 9%;">ผู้ลงคิว</th>
+                  <th style="width: 7%;">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="eaAllBookingsBody">
+                <tr><td colspan="8" class="text-center text-muted py-4">⏳ กำลังโหลดข้อมูลรายการนัดสอบ...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- =========================================================
+             แท็บที่ 2: ครูจัดลงกลุ่มสอบด้วยตนเอง
+             ========================================================= -->
+        <div id="eaTabPane_manual" class="hidden">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <h5 class="fw-bold text-success m-0">👨‍🏫 จัดลงตารางสอบให้กลุ่มด้วยตนเอง</h5>
+              <div class="small text-muted mt-1">ครูสามารถจัดลงกลุ่มได้ทุกคาบแม้เป็นคาบที่ติดสอน/ล็อกไว้ (จำกัดสูงสุด 3 กลุ่มต่อคาบ)</div>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-12 col-md-4">
+              <label class="form-label fw-bold small">1) เลือกวันที่สอบ</label>
+              <input type="date" id="eaManualDateInput" class="form-control" onchange="eaRefreshManualSlots()">
+              <div id="eaManualDateHint" class="form-text"></div>
+            </div>
+
+            <div class="col-12 col-md-4">
+              <label class="form-label fw-bold small">2) รูปแบบการสอบ</label>
+              <select id="eaManualModeSelect" class="form-select">
+                <option value="normal">1) 🎤 สอบนำเสนอรูปแบบปกติ</option>
+                <option value="online">2) 💻 การสอบรูปแบบออนไลน์</option>
+                <option value="video">3) 🎬 การสอบผ่านคลิปวิดีโอ</option>
+              </select>
+            </div>
+
+            <div class="col-12 col-md-4">
+              <label class="form-label fw-bold small">3) กรองห้องเรียน</label>
+              <select id="eaManualRoomSelect" class="form-select" onchange="eaPopulateManualGroupDropdown()"></select>
+            </div>
+
+            <div class="col-12 col-md-7">
+              <label class="form-label fw-bold small">4) เลือกกลุ่มที่ต้องการลงสอบ</label>
+              <select id="eaManualGroupSelect" class="form-select"></select>
+            </div>
+
+            <div class="col-12 col-md-5">
+              <label class="form-label fw-bold small">5) หมายเหตุเพิ่มเติม (ถ้ามี)</label>
+              <input type="text" id="eaManualNoteInput" class="form-control" placeholder="เช่น ห้องคอม 2 / สอบกลุ่มแรก">
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+              <label class="form-label fw-bold small m-0">6) แตะเลือกคาบ / ช่วงเวลาที่ต้องการจัดสอบ (แสดงสถานะคิวจริงของวันที่เลือก)</label>
+              <select id="eaManualSlotSelect" class="form-select form-select-sm" style="width:auto; max-width:100%;" onchange="eaOnManualSlotDropdownChange(this.value)"></select>
+            </div>
+            <div id="eaManualSlotCardsGrid" class="row g-2"></div>
+          </div>
+
+          <div class="d-flex justify-content-end pt-2 border-top">
+            <button type="button" id="eaManualBookBtn" class="btn btn-success px-4 py-2 fw-bold shadow-sm" style="border-radius:12px; min-height:46px;" onclick="eaSubmitTeacherManualBook()">
+              ✅ บันทึกลงตารางสอบให้กลุ่มนี้
+            </button>
+          </div>
+        </div>
+
+        <!-- =========================================================
+             แท็บที่ 3: ตั้งค่าตารางสอน จันทร์ - ศุกร์ (9 คาบ)
+             ========================================================= -->
+        <div id="eaTabPane_timetable" class="hidden">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <h5 class="fw-bold text-primary m-0">🗓️ ระบุตารางสอนประจำสัปดาห์ (วันจันทร์ – วันศุกร์)</h5>
+              <div class="small text-muted mt-1">
+                แตะช่องที่ครู <b>"ติดสอน"</b> เพื่อล็อกเป็นสีแดง (<b class="text-danger">🔒 ติดสอน</b>) นักเรียนจะเลือกไม่ได้ (แตะชื่อวันด้านบนเพื่อสลับล็อก/เปิดทั้งวันได้)
+              </div>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+              <button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="eaBulkSetTimetable(true)">🔒 ล็อกทุกคาบ (เฉพาะครู)</button>
+              <button type="button" class="btn btn-outline-success btn-sm fw-bold" onclick="eaBulkSetTimetable(false)">🟢 เปิดว่างทุกคาบ</button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-bordered align-middle bg-white ea-timetable mb-3">
+              <thead>
+                <tr>
+                  <th style="min-width: 175px;">คาบ / ช่วงเวลา</th>
+                  <th class="ea-day-toggle" style="min-width: 120px;" title="คลิกเพื่อสลับล็อก/เปิดทั้งวันจันทร์" onclick="eaToggleWholeDay('1')">วันจันทร์ ↕</th>
+                  <th class="ea-day-toggle" style="min-width: 120px;" title="คลิกเพื่อสลับล็อก/เปิดทั้งวันอังคาร" onclick="eaToggleWholeDay('2')">วันอังคาร ↕</th>
+                  <th class="ea-day-toggle" style="min-width: 120px;" title="คลิกเพื่อสลับล็อก/เปิดทั้งวันพุธ" onclick="eaToggleWholeDay('3')">วันพุธ ↕</th>
+                  <th class="ea-day-toggle" style="min-width: 120px;" title="คลิกเพื่อสลับล็อก/เปิดทั้งวันพฤหัสบดี" onclick="eaToggleWholeDay('4')">วันพฤหัสบดี ↕</th>
+                  <th class="ea-day-toggle" style="min-width: 120px;" title="คลิกเพื่อสลับล็อก/เปิดทั้งวันศุกร์" onclick="eaToggleWholeDay('5')">วันศุกร์ ↕</th>
+                </tr>
+              </thead>
+              <tbody id="eaTimetableBody"></tbody>
+            </table>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <small class="text-muted">* โควต้าทุกคาบจำกัดสูงสุด <b>3 กลุ่มต่อคาบ</b> โดยอัตโนมัติ (อย่าลืมกดปุ่มบันทึกหลังแก้ไข)</small>
+            <button type="button" id="eaSaveTimetableBtn" class="btn btn-primary px-4 py-2 fw-bold shadow-sm" style="border-radius:12px; min-height:46px;" onclick="eaSaveConfigToServer('timetable')">
+              💾 บันทึกการตั้งค่าตารางสอน
+            </button>
+          </div>
+        </div>
+
+        <!-- =========================================================
+             แท็บที่ 4: กำหนดวันหยุด / วันกิจกรรม (งดนัดสอบ)
+             ========================================================= -->
+        <div id="eaTabPane_holidays" class="hidden">
+          <h5 class="fw-bold text-danger mb-1">🚫 กำหนดวันหยุด / วันกิจกรรม (วันที่งดนัดสอบ)</h5>
+          <p class="small text-muted mb-3">วันที่เพิ่มในรายการนี้จะแสดงเป็นสีแดงพร้อมเหตุผลในปฏิทินหน้าแรก และนักเรียนจะไม่สามารถเลือกนัดสอบในวันนั้นได้</p>
+
+          <div class="row g-2 align-items-end mb-4 p-3 bg-light rounded-3 border">
+            <div class="col-12 col-md-4">
+              <label class="form-label fw-bold small mb-1">1) เลือกวันที่ (วัน/เดือน/ปี)</label>
+              <input type="date" id="eaHolidayDateInput" class="form-control">
+            </div>
+            <div class="col-12 col-md-5">
+              <label class="form-label fw-bold small mb-1">2) ระบุเหตุผล / หมายเหตุ</label>
+              <input type="text" id="eaHolidayReasonInput" class="form-control" placeholder="เช่น วันกีฬาสี, วันประชุมครู, วันหยุดนักขัตฤกษ์">
+            </div>
+            <div class="col-12 col-md-3">
+              <button type="button" id="eaAddHolidayBtn" class="btn btn-danger w-100 fw-bold" style="min-height:42px; border-radius:10px;" onclick="eaAddHolidayItem()">
+                ➕ เพิ่มวันหยุด/กิจกรรม
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle bg-white mb-0 small">
+              <thead class="table-light text-center">
+                <tr>
+                  <th style="width: 30%;">วันที่</th>
+                  <th>เหตุผล / หมายเหตุ</th>
+                  <th style="width: 16%;">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="eaHolidaysTableBody">
+                <tr><td colspan="3" class="text-center text-muted py-4">ยังไม่มีวันหยุด/วันกิจกรรมที่กำหนดไว้</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Floating Toast แจ้งเตือนมุมขวาล่าง -->
+  <div id="eaFloatingToast" class="ea-toast"></div>
+
+  <script>
+    // =====================================================================
+    // สคริปต์หลักสำหรับหน้าเว็บแยก: ตั้งค่าการนัดสอบเค้าโครง & จัดตารางสอบรายกลุ่ม
+    // =====================================================================
+    var EA_AUTH_STORAGE_KEY = 'ng30202_exam_admin_auth_v1';
+
+    var EA_THAI_MONTHS = [
+      'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+      'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+    ];
+    var EA_THAI_DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+
+    var EA_DEFAULT_SLOTS = [
+      { id: 'P1',    label: 'คาบ 1',         time: '08.30 - 09.20 น.' },
+      { id: 'P2',    label: 'คาบ 2',         time: '09.20 - 10.10 น.' },
+      { id: 'P3',    label: 'คาบ 3',         time: '10.10 - 11.00 น.' },
+      { id: 'P4',    label: 'คาบ 4',         time: '11.00 - 11.50 น.' },
+      { id: 'LUNCH', label: 'คาบพักกลางวัน', time: '11.50 - 12.50 น.' },
+      { id: 'P5',    label: 'คาบ 5',         time: '12.50 - 13.40 น.' },
+      { id: 'P6',    label: 'คาบ 6',         time: '13.40 - 14.30 น.' },
+      { id: 'P7',    label: 'คาบ 7',         time: '14.30 - 15.20 น.' },
+      { id: 'P8',    label: 'คาบ 8',         time: '15.20 - 16.10 น.' }
+    ];
+
+    // เกณฑ์ Scoring Rubric สอบเค้าโครง (ชุดเดียวกับ Teacher.html 100%)
+    var EA_PROPOSAL_RUBRIC_ITEMS = [
+      {
+        id: 1,
+        title: '1. ที่มา ความสำคัญ และวัตถุประสงค์',
+        levels: [
+          { score: 4, label: 'ดีมาก', desc: 'ระบุปัญหาหรือโอกาสทางอาชีพได้ชัดเจน น่าสนใจ วัตถุประสงค์สอดคล้องกับชื่อเรื่องและวัดผลได้จริง' },
+          { score: 3, label: 'ดี', desc: 'ระบุที่มาและวัตถุประสงค์ได้ชัดเจน สอดคล้องกัน แต่ยังไม่เห็นจุดเด่นหรือโอกาสทางอาชีพที่ชัดเจนนัก' },
+          { score: 2, label: 'พอใช้', desc: 'ระบุที่มาได้กว้างๆ วัตถุประสงค์ยังไม่สอดคล้องกับปัญหาหรือประเมินผลได้ยาก' },
+          { score: 1, label: 'ปรับปรุง', desc: 'ที่มาไม่ชัดเจน ขาดเหตุผลรองรับ วัตถุประสงค์ไม่สอดคล้องกับโครงงาน' }
+        ]
+      },
+      {
+        id: 2,
+        title: '2. ความเป็นไปได้เชิงอาชีพ การตลาด และต้นทุน',
+        levels: [
+          { score: 4, label: 'ดีมาก', desc: 'วิเคราะห์กลุ่มเป้าหมาย ช่องทางขาย และคำนวณต้นทุน-กำไร (จุดคุ้มทุน) ได้สมเหตุสมผล ทำได้จริง' },
+          { score: 3, label: 'ดี', desc: 'วิเคราะห์การตลาดและต้นทุนได้ครบถ้วน แต่อาจมีตัวเลขบางส่วนที่คลาดเคลื่อนจากความเป็นจริงเล็กน้อย' },
+          { score: 2, label: 'พอใช้', desc: 'มีการพูดถึงกลุ่มเป้าหมายหรือต้นทุน แต่ยังขาดรายละเอียดการคำนวณที่ชัดเจน' },
+          { score: 1, label: 'ปรับปรุง', desc: 'ไม่มีการวิเคราะห์ตลาด หรือคำนวณต้นทุน-กำไรไม่ถูกต้องเลย' }
+        ]
+      },
+      {
+        id: 3,
+        title: '3. ขั้นตอนการดำเนินงานและแผนปฏิบัติงาน',
+        levels: [
+          { score: 4, label: 'ดีมาก', desc: 'ลำดับขั้นตอนการผลิต/บริการถูกต้อง ละเอียด ระบุระยะเวลา (Timeline) และผู้รับผิดชอบชัดเจน' },
+          { score: 3, label: 'ดี', desc: 'ลำดับขั้นตอนถูกต้อง ครบถ้วน แต่การแบ่งเวลาหรือผู้รับผิดชอบยังไม่ละเอียดนัก' },
+          { score: 2, label: 'พอใช้', desc: 'ขั้นตอนการทำงานยังข้ามขั้นหรือคลุมเครือ แผนการดำเนินงานไม่สอดคล้องกับเวลาจริง' },
+          { score: 1, label: 'ปรับปรุง', desc: 'ขาดลำดับขั้นตอนที่ชัดเจน ไม่สามารถนำไปปฏิบัติจริงได้' }
+        ]
+      },
+      {
+        id: 4,
+        title: '4. เอกสารเค้าโครงโครงงาน (รูปเล่ม)',
+        levels: [
+          { score: 4, label: 'ดีมาก', desc: 'องค์ประกอบครบถ้วน ถูกต้องตามรูปแบบที่กำหนด ภาษาสละสลวย สะกดคำถูกต้อง' },
+          { score: 3, label: 'ดี', desc: 'องค์ประกอบครบถ้วน รูปแบบถูกต้อง อาจมีคำผิดหรือการจัดหน้าคลาดเคลื่อนเล็กน้อย' },
+          { score: 2, label: 'พอใช้', desc: 'องค์ประกอบไม่ครบ (ขาดหัวข้อสำคัญบางส่วน) รูปแบบไม่เป็นไปตามเกณฑ์' },
+          { score: 1, label: 'ปรับปรุง', desc: 'เอกสารไม่สมบูรณ์ ขาดหัวข้อสำคัญจำนวนมาก จัดรูปแบบไม่เรียบร้อย' }
+        ]
+      },
+      {
+        id: 5,
+        title: '5. ทักษะการนำเสนอ สื่อ และตอบคำถาม',
+        levels: [
+          { score: 4, label: 'ดีมาก', desc: 'นำเสนอน่าสนใจ คล่องแคล่ว คุมเวลาได้ดี สื่ออ่านง่ายชัดเจน ตอบคำถามได้ตรงประเด็นและมีเหตุผล' },
+          { score: 3, label: 'ดี', desc: 'นำเสนอเข้าใจง่าย สื่อเหมาะสม แต่ยังอ่านสคริปต์บ้าง ตอบคำถามได้เป็นส่วนใหญ่' },
+          { score: 2, label: 'พอใช้', desc: 'นำเสนอติดขัด ไม่น่าสนใจ สื่อมีตัวหนังสือมากเกินไป ตอบคำถามได้ไม่ตรงประเด็น' },
+          { score: 1, label: 'ปรับปรุง', desc: 'ขาดการเตรียมตัว อ่านจากสไลด์ทั้งหมด เกินเวลาที่กำหนด ไม่สามารถตอบคำถามได้' }
+        ]
+      }
+    ];
+    var EA_PASS_SCORE = 12;
+
+    var eaState = {
+      activeTab: 'bookings',
+      maxPerSlot: 3,
+      timeSlots: EA_DEFAULT_SLOTS,
+      timetableDirty: false,
+      selectedManualSlotId: '',
+      config: {
+        teachingSchedule: { '1': {}, '2': {}, '3': {}, '4': {}, '5': {} },
+        holidays: [],
+        onlineMeetUrl: '',
+        enablePublicButton: true
+      },
+      bookings: [],
+      groups: [],
+      fullGroupsMap: {} // groupId -> full group object from getTeacherDashboardData (members + scores)
+    };
+
+    var eaRubricActiveGroupId = null;
+    var eaRubricSelections = {};
+    var eaToastTimer = null;
+
+    function eaEscape_(str) {
+      return String(str === null || str === undefined ? '' : str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function eaOffsetDateYMD_(daysOffset) {
+      var d = new Date();
+      d.setDate(d.getDate() + (daysOffset || 0));
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function eaFormatThaiDate_(ymd) {
+      var parts = String(ymd || '').split('-');
+      if (parts.length !== 3) return ymd || '-';
+      var dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      return 'วัน' + EA_THAI_DAYS[dt.getDay()] + 'ที่ ' + dt.getDate() + ' ' + EA_THAI_MONTHS[dt.getMonth()] + ' ' + (dt.getFullYear() + 543);
+    }
+
+    function eaFormatTimeNow_() {
+      var d = new Date();
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+    }
+
+    function eaNormalizeMeetUrl_(rawUrl) {
+      var s = String(rawUrl || '').trim();
+      if (!s || /^(javascript|data|vbscript):/i.test(s)) return '';
+      return /^https?:\/\//i.test(s) ? s : ('https://' + s);
+    }
+
+    function eaShowAlert_(msg, type) {
+      type = type || 'info';
+      var box = document.getElementById('eaMainAlert');
+      if (box) {
+        box.className = 'alert alert-' + type + ' shadow-sm mb-3';
+        box.innerText = msg;
+        box.classList.remove('hidden');
+      }
+      var toast = document.getElementById('eaFloatingToast');
+      if (toast) {
+        toast.innerHTML = '<div class="alert alert-' + type + ' shadow-lg border-2 fw-bold m-0 py-3 px-4">' + eaEscape_(msg) + '</div>';
+        toast.style.display = 'block';
+        if (eaToastTimer) clearTimeout(eaToastTimer);
+        eaToastTimer = setTimeout(function() { toast.style.display = 'none'; }, 4200);
+      }
+    }
+
+    function eaHideAlert_() {
+      var box = document.getElementById('eaMainAlert');
+      if (box) box.classList.add('hidden');
+    }
+
+    // =====================================================================
+    // ระบบยืนยันตัวตนครูผู้สอน (Admin)
+    // =====================================================================
+    function eaIsAuthenticated_() {
+      try {
+        if (sessionStorage.getItem(EA_AUTH_STORAGE_KEY) === 'true') return true;
+        if (localStorage.getItem(EA_AUTH_STORAGE_KEY) === 'true') return true;
+      } catch (e) {}
+      return false;
+    }
+
+    function eaSetAuthenticated_(rememberOnDevice) {
+      try {
+        sessionStorage.setItem(EA_AUTH_STORAGE_KEY, 'true');
+        if (rememberOnDevice) localStorage.setItem(EA_AUTH_STORAGE_KEY, 'true');
+        else localStorage.removeItem(EA_AUTH_STORAGE_KEY);
+      } catch (e) {}
+    }
+
+    function eaHandleLogout() {
+      try {
+        sessionStorage.removeItem(EA_AUTH_STORAGE_KEY);
+        localStorage.removeItem(EA_AUTH_STORAGE_KEY);
+      } catch (e) {}
+      eaCloseRubricModal();
+      document.getElementById('eaAppScreen').classList.add('hidden');
+      document.getElementById('eaLoginScreen').classList.remove('hidden');
+      var passEl = document.getElementById('eaPasswordInput');
+      if (passEl) passEl.value = '';
+    }
+
+    function eaHandleAdminLogin(ev) {
+      if (ev) ev.preventDefault();
+      var alertEl = document.getElementById('eaLoginAlert');
+      if (alertEl) alertEl.classList.add('hidden');
+
+      var user = (document.getElementById('eaUsernameInput').value || '').trim();
+      var pass = (document.getElementById('eaPasswordInput').value || '').trim();
+      var remember = Boolean(document.getElementById('eaRememberMeCheck').checked);
+      var btn = document.getElementById('eaLoginSubmitBtn');
+
+      if (!user || !pass) {
+        if (alertEl) {
+          alertEl.innerText = 'กรุณากรอกชื่อผู้ใช้งานและรหัสผ่านครูผู้สอนให้ครบถ้วนครับ';
+          alertEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = '⏳ กำลังตรวจสอบสิทธิ์ครูผู้สอน...';
+      }
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerText = '🔐 เข้าสู่ระบบจัดการนัดสอบเค้าโครง';
+          }
+          if (res && res.success && res.isAdmin) {
+            eaSetAuthenticated_(remember);
+            eaEnterAppScreen_();
+          } else {
+            if (alertEl) {
+              alertEl.innerText = (res && res.success && !res.isAdmin)
+                ? '⚠️ หน้านี้สงวนสิทธิ์เฉพาะครูผู้สอน (Admin) เท่านั้น นักเรียนกรุณาใช้งานผ่านหน้าแรกครับ'
+                : ((res && res.message) ? res.message : 'ชื่อผู้ใช้งานหรือรหัสผ่านครูผู้สอนไม่ถูกต้อง');
+              alertEl.classList.remove('hidden');
+            }
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerText = '🔐 เข้าสู่ระบบจัดการนัดสอบเค้าโครง';
+          }
+          if (alertEl) {
+            alertEl.innerText = 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้: ' + (err.message || err);
+            alertEl.classList.remove('hidden');
+          }
+        })
+        .loginStudent(user, pass);
+    }
+
+    function eaEnterAppScreen_() {
+      document.getElementById('eaLoginScreen').classList.add('hidden');
+      document.getElementById('eaAppScreen').classList.remove('hidden');
+
+      var manualDateEl = document.getElementById('eaManualDateInput');
+      if (manualDateEl && !manualDateEl.value) {
+        manualDateEl.value = eaOffsetDateYMD_(0);
+      }
+
+      eaSwitchTab(eaState.activeTab);
+      eaLoadAllData(false);
+    }
+
+    // =====================================================================
+    // โหลดข้อมูลจากเซิร์ฟเวอร์ (ตารางสอบ + คะแนนสอบเค้าโครง + หัวข้อรายวิชา)
+    // =====================================================================
+    function eaLoadSystemHeader_() {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (!res || !res.success || !res.config) return;
+          var c = res.config;
+          var line = 'รายวิชา ' + (c.courseName || 'โครงงานอาชีพ') + ' รหัสวิชา ' + (c.courseCode || 'ง30202') +
+            ' | ภาคเรียนที่ ' + (c.semester || '2') + ' ปีการศึกษา ' + (c.academicYear || '2569') +
+            ' | ครูผู้สอน ' + (c.teacherName || 'นายธนโชติ จันทรังษี');
+          var elHero = document.getElementById('eaHeroCourseSubtitle');
+          if (elHero) elHero.innerText = line;
+          var elLogin = document.getElementById('eaLoginCourseSubtitle');
+          if (elLogin) elLogin.innerText = 'รายวิชา ' + (c.courseName || 'โครงงานอาชีพ') + ' รหัสวิชา ' + (c.courseCode || 'ง30202') + ' | สำหรับครูผู้สอน';
+        })
+        .loadSystemHeaderConfig();
+    }
+
+    function eaLoadAllData(showToast) {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      var syncBtn = document.getElementById('eaRefreshAllBtn');
+      var syncLabel = document.getElementById('eaLastSyncLabel');
+      if (syncBtn) {
+        syncBtn.disabled = true;
+        syncBtn.innerText = '⏳ กำลังซิงค์...';
+      }
+      if (syncLabel) syncLabel.innerText = '⏳ กำลังโหลดข้อมูลตารางสอบและคะแนนล่าสุด...';
+
+      var doneCount = 0;
+      var scheduleLoaded = false;
+
+      function checkDone() {
+        doneCount++;
+        if (doneCount >= 2) {
+          if (syncBtn) {
+            syncBtn.disabled = false;
+            syncBtn.innerText = '🔄 ซิงค์ล่าสุด';
+          }
+          if (syncLabel) syncLabel.innerText = '⚡ ซิงค์ข้อมูลล่าสุดเมื่อ ' + eaFormatTimeNow_();
+          eaRenderAllViews_();
+          if (showToast && scheduleLoaded) {
+            eaShowAlert_('✅ โหลดข้อมูลตารางสอบและสถานะคะแนนล่าสุดเรียบร้อยแล้ว', 'info');
+          }
+        }
+      }
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            scheduleLoaded = true;
+            eaApplyExamScheduleData_(res, false);
+          } else if (showToast) {
+            eaShowAlert_((res && res.message) ? res.message : 'ไม่สามารถโหลดข้อมูลตารางสอบได้', 'danger');
+          }
+          checkDone();
+        })
+        .withFailureHandler(function(err) {
+          if (showToast) eaShowAlert_('โหลดตารางสอบไม่สำเร็จ: ' + (err.message || err), 'danger');
+          checkDone();
+        })
+        .getExamScheduleData();
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success && Array.isArray(res.groups)) {
+            eaApplyDashboardGroupsMap_(res.groups);
+          }
+          checkDone();
+        })
+        .withFailureHandler(function() {
+          checkDone();
+        })
+        .getTeacherDashboardData();
+    }
+
+    function eaApplyDashboardGroupsMap_(groupsArr) {
+      var map = {};
+      (groupsArr || []).forEach(function(g) {
+        if (g && g.groupId) map[String(g.groupId).trim()] = g;
+      });
+      eaState.fullGroupsMap = map;
+    }
+
+    function eaApplyExamScheduleData_(res, renderNow) {
+      var cfg = res.config || {};
+      var sched = cfg.teachingSchedule || {};
+      ['1', '2', '3', '4', '5'].forEach(function(d) {
+        if (!sched[d] || typeof sched[d] !== 'object') sched[d] = {};
+      });
+      eaState.config = {
+        teachingSchedule: sched,
+        holidays: Array.isArray(cfg.holidays) ? cfg.holidays : [],
+        onlineMeetUrl: String(cfg.onlineMeetUrl || '').trim(),
+        enablePublicButton: (cfg.enablePublicButton === undefined) ? true : Boolean(cfg.enablePublicButton)
+      };
+      eaState.bookings = Array.isArray(res.bookings) ? res.bookings : [];
+      eaState.groups = Array.isArray(res.groups) ? res.groups : [];
+      eaState.timeSlots = (res.timeSlots && res.timeSlots.length) ? res.timeSlots : EA_DEFAULT_SLOTS;
+      eaState.maxPerSlot = res.maxPerSlot || 3;
+      eaState.timetableDirty = false;
+      eaUpdateUnsavedDot_();
+
+      if (renderNow !== false) {
+        eaRenderAllViews_();
+      }
+    }
+
+    function eaRenderAllViews_() {
+      var meetInp = document.getElementById('eaOnlineMeetUrlInput');
+      if (meetInp) meetInp.value = eaState.config.onlineMeetUrl;
+      eaUpdateMeetStatusBadge_();
+      eaRenderPublicBtnControl_();
+      eaRenderKpiCards_();
+      eaPopulateRoomFilters_();
+      eaRenderBookingsTable();
+      eaRenderUnbookedList();
+      eaRefreshManualSlots();
+      eaRenderTimetable_();
+      eaRenderHolidaysTable_();
+    }
+
+    // =====================================================================
+    // สลับแท็บหลักทั้ง 4 แท็บ
+    // =====================================================================
+    function eaSwitchTab(tabName) {
+      eaState.activeTab = tabName;
+      var tabs = ['bookings', 'manual', 'timetable', 'holidays'];
+      var activeCls = {
+        bookings: 'btn-primary',
+        manual: 'btn-success',
+        timetable: 'btn-primary',
+        holidays: 'btn-danger'
+      };
+      var outlineCls = {
+        bookings: 'btn-outline-primary',
+        manual: 'btn-outline-success',
+        timetable: 'btn-outline-primary',
+        holidays: 'btn-outline-danger'
+      };
+
+      tabs.forEach(function(t) {
+        var pane = document.getElementById('eaTabPane_' + t);
+        var btn = document.getElementById('eaTabBtn_' + t);
+        if (pane) pane.classList.toggle('hidden', t !== tabName);
+        if (btn) btn.className = 'btn ea-tab-btn ' + (t === tabName ? activeCls[t] : outlineCls[t]);
+      });
+    }
+
+    // =====================================================================
+    // การ์ด KPI สรุปภาพรวม + รายชื่อกลุ่มที่ยังไม่นัดสอบ
+    // =====================================================================
+    function eaGetGroupScore4Status_(groupId) {
+      var gid = String(groupId || '').trim();
+      var grp = eaState.fullGroupsMap[gid] || null;
+      if (grp && grp.scores && grp.scores.score4 !== '' && grp.scores.score4 !== undefined && grp.scores.score4 !== null) {
+        return { isGraded: true, score4: Number(grp.scores.score4) };
+      }
+      return { isGraded: false, score4: null };
+    }
+
+    function eaRenderKpiCards_() {
+      var totalGroups = eaState.groups.length;
+      var totalBooked = eaState.bookings.length;
+      var bookedIdSet = {};
+      var gradedCount = 0;
+      var modeNormal = 0, modeOnline = 0, modeVideo = 0;
+      var todayStr = eaOffsetDateYMD_(0);
+      var todayCount = 0;
+
+      eaState.bookings.forEach(function(b) {
+        bookedIdSet[String(b.groupId).trim()] = true;
+        if (eaGetGroupScore4Status_(b.groupId).isGraded) gradedCount++;
+        if (b.examMode === 'online') modeOnline++;
+        else if (b.examMode === 'video') modeVideo++;
+        else modeNormal++;
+        if (String(b.date) === todayStr) todayCount++;
+      });
+
+      var unbookedCount = eaState.groups.filter(function(g) { return !bookedIdSet[String(g.groupId).trim()]; }).length;
+
+      var elBooked = document.getElementById('eaKpiBooked');
+      if (elBooked) elBooked.innerText = totalBooked + ' / ' + totalGroups;
+      var elUnb = document.getElementById('eaKpiUnbookedText');
+      if (elUnb) elUnb.innerText = unbookedCount > 0 ? ('ยังไม่นัด ' + unbookedCount + ' กลุ่ม') : '✅ นัดครบทุกกลุ่มแล้ว';
+
+      var elGraded = document.getElementById('eaKpiGraded');
+      if (elGraded) elGraded.innerText = gradedCount + ' / ' + totalBooked + ' กลุ่ม';
+      var elUngraded = document.getElementById('eaKpiUngradedText');
+      if (elUngraded) elUngraded.innerText = '⏳ รอให้คะแนน ' + Math.max(0, totalBooked - gradedCount) + ' กลุ่ม';
+
+      var elModes = document.getElementById('eaKpiModes');
+      if (elModes) {
+        elModes.innerHTML =
+          '<span class="badge bg-success">🎤 ปกติ ' + modeNormal + '</span>' +
+          '<span class="badge bg-info text-dark">💻 ออนไลน์ ' + modeOnline + '</span>' +
+          '<span class="badge bg-warning text-dark">🎬 คลิป ' + modeVideo + '</span>';
+      }
+      var elToday = document.getElementById('eaKpiTodayCount');
+      if (elToday) elToday.innerText = '📅 วันนี้มีคิวสอบ ' + todayCount + ' กลุ่ม';
+
+      var enabled = eaState.config.enablePublicButton !== false;
+      var elPub = document.getElementById('eaKpiPublicStatusBadge');
+      if (elPub) {
+        elPub.className = enabled ? 'badge bg-success fs-6 px-3 py-1' : 'badge bg-danger fs-6 px-3 py-1';
+        elPub.innerText = enabled ? '🟢 เปิดรับจองอยู่' : '🔴 ปิดซ่อนปุ่มอยู่';
+      }
+      var elHol = document.getElementById('eaKpiHolidayCount');
+      if (elHol) elHol.innerText = 'วันหยุด/กิจกรรมที่ตั้งไว้ ' + (eaState.config.holidays || []).length + ' วัน';
+
+      var tabB = document.getElementById('eaTabBadgeBookings');
+      if (tabB) tabB.innerText = totalBooked;
+      var tabH = document.getElementById('eaTabBadgeHolidays');
+      if (tabH) tabH.innerText = (eaState.config.holidays || []).length;
+    }
+
+    function eaToggleUnbookedDrawer(forceState) {
+      var drawer = document.getElementById('eaUnbookedDrawer');
+      if (!drawer) return;
+      if (forceState === true) drawer.classList.remove('hidden');
+      else if (forceState === false) drawer.classList.add('hidden');
+      else drawer.classList.toggle('hidden');
+      if (!drawer.classList.contains('hidden')) {
+        eaRenderUnbookedList();
+        drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function eaRenderUnbookedList() {
+      var box = document.getElementById('eaUnbookedListContainer');
+      var cntEl = document.getElementById('eaUnbookedDrawerCount');
+      var roomFilter = (document.getElementById('eaUnbookedRoomFilter') && document.getElementById('eaUnbookedRoomFilter').value) || 'ALL';
+      if (!box) return;
+
+      var bookedSet = {};
+      eaState.bookings.forEach(function(b) { bookedSet[String(b.groupId).trim()] = true; });
+
+      var unbooked = eaState.groups.filter(function(g) {
+        if (bookedSet[String(g.groupId).trim()]) return false;
+        var rm = (g.room && String(g.room).trim()) ? String(g.room).trim() : 'ไม่ระบุห้อง';
+        if (roomFilter !== 'ALL' && rm !== roomFilter) return false;
+        return true;
+      });
+
+      if (cntEl) cntEl.innerText = unbooked.length;
+
+      if (unbooked.length === 0) {
+        box.innerHTML = '<div class="col-12 text-center text-success fw-semibold py-2 small">✅ ไม่มีกลุ่มค้างนัดสอบในเงื่อนไขที่เลือก</div>';
+        return;
+      }
+
+      box.innerHTML = unbooked.map(function(g) {
+        return '<div class="col-12 col-md-6 col-lg-4">' +
+          '<div class="p-2 px-3 border rounded-3 bg-light d-flex justify-content-between align-items-center gap-2">' +
+            '<div style="min-width:0;">' +
+              '<div class="fw-bold small text-dark text-truncate">' + eaEscape_(g.groupName) + ' <span class="text-muted fw-normal">(ห้อง ' + eaEscape_(g.room || '-') + ')</span></div>' +
+              '<div class="text-muted text-truncate" style="font-size:0.76rem;">' + eaEscape_(g.projectTitle || '(ยังไม่ระบุชื่อโครงงาน)') + '</div>' +
+            '</div>' +
+            '<button type="button" class="btn btn-success btn-sm fw-bold flex-shrink-0" style="font-size:0.76rem;" onclick="eaJumpToManualBookForGroup(\'' + eaEscape_(g.groupId) + '\')">➕ ลงคิว</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function eaJumpToManualBookForGroup(groupId) {
+      eaSwitchTab('manual');
+      var roomSel = document.getElementById('eaManualRoomSelect');
+      if (roomSel) roomSel.value = 'ALL';
+      eaPopulateManualGroupDropdown();
+      var grpSel = document.getElementById('eaManualGroupSelect');
+      if (grpSel) grpSel.value = groupId;
+      eaToggleUnbookedDrawer(false);
+      var pane = document.getElementById('eaTabPane_manual');
+      if (pane) pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // =====================================================================
+    // การควบคุมด่วน: ปุ่มหน้าแรก + ลิงก์ Google Meet + บันทึกการตั้งค่า
+    // =====================================================================
+    function eaRenderPublicBtnControl_() {
+      var enabled = eaState.config.enablePublicButton !== false;
+      var box = document.getElementById('eaPublicBtnBox');
+      var badge = document.getElementById('eaPublicBtnBadge');
+      var sw = document.getElementById('eaEnablePublicBtnSwitch');
+      var actBtn = document.getElementById('eaPublicBtnAction');
+
+      if (box) {
+        box.classList.toggle('is-open', enabled);
+        box.classList.toggle('is-closed', !enabled);
+      }
+      if (sw) sw.checked = enabled;
+      if (badge) {
+        badge.className = enabled ? 'badge bg-success px-3 py-2' : 'badge bg-danger px-3 py-2';
+        badge.innerText = enabled ? '🟢 เปิดแสดงปุ่มให้นักเรียน' : '🔴 ปิดซ่อนปุ่มหน้าแรกอยู่';
+      }
+      if (actBtn) {
+        actBtn.className = enabled ? 'btn btn-outline-danger btn-sm fw-bold px-3' : 'btn btn-success btn-sm fw-bold px-3';
+        actBtn.innerText = enabled ? '🔴 ปิดซ่อนปุ่มหน้าแรก' : '🟢 เปิดแสดงปุ่มหน้าแรก';
+      }
+    }
+
+    function eaClickTogglePublicButton() {
+      eaOnTogglePublicButton(!(eaState.config.enablePublicButton !== false));
+    }
+
+    function eaOnTogglePublicButton(isChecked) {
+      eaState.config.enablePublicButton = Boolean(isChecked);
+      eaRenderPublicBtnControl_();
+      eaRenderKpiCards_();
+      eaSaveConfigToServer('visibility');
+    }
+
+    function eaUpdateMeetStatusBadge_() {
+      var badge = document.getElementById('eaMeetStatusBadge');
+      var inp = document.getElementById('eaOnlineMeetUrlInput');
+      var val = inp ? inp.value.trim() : (eaState.config.onlineMeetUrl || '');
+      if (!badge) return;
+      if (val) {
+        badge.className = 'badge bg-success';
+        badge.innerText = '✅ พร้อมแสดงให้นักเรียนอัตโนมัติ';
+      } else {
+        badge.className = 'badge bg-secondary';
+        badge.innerText = 'ยังไม่ได้ตั้งค่าลิงก์';
+      }
+    }
+
+    function eaOnMeetUrlInputChange() {
+      var inp = document.getElementById('eaOnlineMeetUrlInput');
+      eaState.config.onlineMeetUrl = inp ? inp.value.trim() : '';
+      eaUpdateMeetStatusBadge_();
+    }
+
+    function eaTestOpenMeetUrl() {
+      var inp = document.getElementById('eaOnlineMeetUrlInput');
+      var url = eaNormalizeMeetUrl_(inp ? inp.value : eaState.config.onlineMeetUrl);
+      if (!url) {
+        eaShowAlert_('⚠️ กรุณาวางลิงก์ Google Meet ก่อนกดเปิดห้องครับ', 'warning');
+        return;
+      }
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function eaCopyMeetUrl() {
+      var inp = document.getElementById('eaOnlineMeetUrlInput');
+      var url = eaNormalizeMeetUrl_(inp ? inp.value : eaState.config.onlineMeetUrl);
+      if (!url) {
+        eaShowAlert_('⚠️ ยังไม่มีลิงก์ Google Meet ให้คัดลอกครับ', 'warning');
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function() {
+          eaShowAlert_('📋 คัดลอกลิงก์ Google Meet เรียบร้อยแล้ว', 'info');
+        });
+      } else {
+        prompt('คัดลอกลิงก์ Google Meet ด้านล่าง:', url);
+      }
+    }
+
+    function eaSaveConfigToServer(sourceAction) {
+      eaHideAlert_();
+      var inp = document.getElementById('eaOnlineMeetUrlInput');
+      if (inp) eaState.config.onlineMeetUrl = inp.value.trim();
+
+      var btnTime = document.getElementById('eaSaveTimetableBtn');
+      var btnMeet = document.getElementById('eaSaveMeetBtn');
+      if (btnTime && sourceAction === 'timetable') {
+        btnTime.disabled = true;
+        btnTime.innerText = '⏳ กำลังบันทึกตารางสอน...';
+      }
+      if (btnMeet && sourceAction === 'meet') {
+        btnMeet.disabled = true;
+        btnMeet.innerText = '⏳...';
+      }
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (btnTime && sourceAction === 'timetable') {
+            btnTime.disabled = false;
+            btnTime.innerText = '💾 บันทึกการตั้งค่าตารางสอน';
+          }
+          if (btnMeet && sourceAction === 'meet') {
+            btnMeet.disabled = false;
+            btnMeet.innerText = '💾 บันทึก';
+          }
+          if (res && res.success) {
+            if (res.data) eaApplyExamScheduleData_(res.data, true);
+            eaShowAlert_('✅ ' + (res.message || 'บันทึกการตั้งค่าเรียบร้อยแล้ว!'), 'success');
+          } else {
+            eaShowAlert_((res && res.message) ? res.message : 'ไม่สามารถบันทึกการตั้งค่าได้', 'danger');
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (btnTime && sourceAction === 'timetable') {
+            btnTime.disabled = false;
+            btnTime.innerText = '💾 บันทึกการตั้งค่าตารางสอน';
+          }
+          if (btnMeet && sourceAction === 'meet') {
+            btnMeet.disabled = false;
+            btnMeet.innerText = '💾 บันทึก';
+          }
+          eaShowAlert_('เกิดข้อผิดพลาด: ' + (err.message || err), 'danger');
+        })
+        .saveExamScheduleConfig(eaState.config);
+    }
+
+    // =====================================================================
+    // ตัวกรองห้องเรียน + แท็บที่ 1 (ตารางคิวสอบทั้งหมด & ประเมิน)
+    // =====================================================================
+    function eaPopulateRoomFilters_() {
+      var rooms = {};
+      eaState.groups.forEach(function(g) {
+        var r = (g.room && String(g.room).trim()) ? String(g.room).trim() : 'ไม่ระบุห้อง';
+        rooms[r] = (rooms[r] || 0) + 1;
+      });
+      var bookingRooms = {};
+      eaState.bookings.forEach(function(b) {
+        var r = (b.room && String(b.room).trim()) ? String(b.room).trim() : 'ไม่ระบุห้อง';
+        bookingRooms[r] = (bookingRooms[r] || 0) + 1;
+        if (rooms[r] === undefined) rooms[r] = 0;
+      });
+
+      var sorted = Object.keys(rooms).sort(function(a, b) {
+        return a.localeCompare(b, 'th', { numeric: true });
+      });
+
+      // 1) ตัวกรองห้องในตารางคิวสอบ
+      var selBooking = document.getElementById('eaFilterRoom');
+      if (selBooking) {
+        var prevB = selBooking.value || 'ALL';
+        selBooking.innerHTML = '<option value="ALL">ทุกห้องเรียน</option>';
+        sorted.forEach(function(r) {
+          var cnt = bookingRooms[r] ? (' (' + bookingRooms[r] + ' คิว)') : '';
+          selBooking.innerHTML += '<option value="' + eaEscape_(r) + '"' + (r === prevB ? ' selected' : '') + '>ห้อง ' + eaEscape_(r) + cnt + '</option>';
+        });
+      }
+
+      // 2) ตัวกรองห้องในแท็บครูลงคิวเอง
+      var selManual = document.getElementById('eaManualRoomSelect');
+      if (selManual) {
+        var prevM = selManual.value || 'ALL';
+        selManual.innerHTML = '<option value="ALL">📌 ทุกห้องเรียน (' + eaState.groups.length + ' กลุ่ม)</option>';
+        sorted.forEach(function(r) {
+          selManual.innerHTML += '<option value="' + eaEscape_(r) + '"' + (r === prevM ? ' selected' : '') + '>ห้อง ' + eaEscape_(r) + ' (' + rooms[r] + ' กลุ่ม)</option>';
+        });
+      }
+      eaPopulateManualGroupDropdown();
+
+      // 3) ตัวกรองห้องในลิ้นชักกลุ่มที่ยังไม่นัดสอบ
+      var selUnb = document.getElementById('eaUnbookedRoomFilter');
+      if (selUnb) {
+        var prevU = selUnb.value || 'ALL';
+        selUnb.innerHTML = '<option value="ALL">ทุกห้องเรียน</option>';
+        sorted.forEach(function(r) {
+          selUnb.innerHTML += '<option value="' + eaEscape_(r) + '"' + (r === prevU ? ' selected' : '') + '>ห้อง ' + eaEscape_(r) + '</option>';
+        });
+      }
+    }
+
+    function eaQuickFilter(preset) {
+      var dateEl = document.getElementById('eaFilterBookingDate');
+      var gradeEl = document.getElementById('eaFilterGradedStatus');
+      var modeEl = document.getElementById('eaFilterExamMode');
+      var roomEl = document.getElementById('eaFilterRoom');
+      var searchEl = document.getElementById('eaFilterSearchText');
+
+      if (modeEl) modeEl.value = 'ALL';
+      if (roomEl) roomEl.value = 'ALL';
+      if (searchEl) searchEl.value = '';
+
+      if (preset === 'today') {
+        if (dateEl) dateEl.value = eaOffsetDateYMD_(0);
+        if (gradeEl) gradeEl.value = 'ALL';
+      } else if (preset === 'tomorrow') {
+        if (dateEl) dateEl.value = eaOffsetDateYMD_(1);
+        if (gradeEl) gradeEl.value = 'ALL';
+      } else if (preset === 'ungraded') {
+        if (dateEl) dateEl.value = '';
+        if (gradeEl) gradeEl.value = 'UNGRADED';
+      } else {
+        if (dateEl) dateEl.value = '';
+        if (gradeEl) gradeEl.value = 'ALL';
+      }
+
+      var mapBtn = {
+        all: ['eaChipAll', 'btn-dark', 'btn-outline-dark'],
+        today: ['eaChipToday', 'btn-primary', 'btn-outline-primary'],
+        tomorrow: ['eaChipTomorrow', 'btn-info text-dark', 'btn-outline-info'],
+        ungraded: ['eaChipUngraded', 'btn-warning text-dark', 'btn-outline-warning text-dark']
+      };
+      Object.keys(mapBtn).forEach(function(k) {
+        var btn = document.getElementById(mapBtn[k][0]);
+        if (btn) btn.className = 'btn ea-chip-btn ' + (k === preset ? mapBtn[k][1] : mapBtn[k][2]);
+      });
+
+      eaRenderBookingsTable();
+    }
+
+    function eaResetBookingFilters() {
+      eaQuickFilter('all');
+    }
+
+    function eaRenderBookingsTable() {
+      var tbody = document.getElementById('eaAllBookingsBody');
+      if (!tbody) return;
+
+      var filterDate = (document.getElementById('eaFilterBookingDate') && document.getElementById('eaFilterBookingDate').value) || '';
+      var filterMode = (document.getElementById('eaFilterExamMode') && document.getElementById('eaFilterExamMode').value) || 'ALL';
+      var filterRoom = (document.getElementById('eaFilterRoom') && document.getElementById('eaFilterRoom').value) || 'ALL';
+      var filterGraded = (document.getElementById('eaFilterGradedStatus') && document.getElementById('eaFilterGradedStatus').value) || 'ALL';
+      var filterSearch = ((document.getElementById('eaFilterSearchText') && document.getElementById('eaFilterSearchText').value) || '').trim().toLowerCase();
+
+      var allBookings = eaState.bookings.slice();
+      var totalGradedAll = 0;
+      allBookings.forEach(function(b) {
+        if (eaGetGroupScore4Status_(b.groupId).isGraded) totalGradedAll++;
+      });
+
+      var list = allBookings.filter(function(b) {
+        if (filterDate && String(b.date) !== String(filterDate)) return false;
+        if (filterMode !== 'ALL' && String(b.examMode) !== String(filterMode)) return false;
+        var rm = (b.room && String(b.room).trim()) ? String(b.room).trim() : 'ไม่ระบุห้อง';
+        if (filterRoom !== 'ALL' && rm !== filterRoom) return false;
+        var scoreSt = eaGetGroupScore4Status_(b.groupId);
+        if (filterGraded === 'GRADED' && !scoreSt.isGraded) return false;
+        if (filterGraded === 'UNGRADED' && scoreSt.isGraded) return false;
+        if (filterSearch) {
+          var hay = (String(b.groupName || '') + ' ' + String(b.projectTitle || '') + ' ' + String(b.groupId || '') + ' ' + rm).toLowerCase();
+          if (hay.indexOf(filterSearch) === -1) return false;
+        }
+        return true;
+      });
+
+      var slotOrder = {};
+      eaState.timeSlots.forEach(function(s, idx) { slotOrder[s.id] = idx; });
+
+      list.sort(function(a, b) {
+        if (a.date !== b.date) return String(a.date).localeCompare(String(b.date));
+        return (slotOrder[a.slotId] || 0) - (slotOrder[b.slotId] || 0);
+      });
+
+      var summaryEl = document.getElementById('eaBookingsSummaryBadges');
+      if (summaryEl) {
+        summaryEl.innerHTML =
+          '<span class="badge bg-dark px-2 py-1">แสดง ' + list.length + ' / ' + allBookings.length + ' กลุ่ม</span>' +
+          '<span class="badge bg-success px-2 py-1">✅ ให้คะแนนแล้ว ' + totalGradedAll + ' กลุ่ม</span>' +
+          '<span class="badge bg-warning text-dark px-2 py-1">⏳ รอให้คะแนน ' + Math.max(0, allBookings.length - totalGradedAll) + ' กลุ่ม</span>';
+      }
+
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">ไม่พบรายการนัดสอบที่ตรงกับเงื่อนไขที่เลือก</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map(function(b) {
+        var modeBadgeCls = b.examMode === 'online' ? 'bg-info text-dark' : (b.examMode === 'video' ? 'bg-warning text-dark' : 'bg-success');
+        var whoBadge = b.bookedBy === 'teacher'
+          ? '<span class="badge bg-primary">👨‍🏫 ครูจัดให้</span>'
+          : '<span class="badge bg-secondary">🎓 นักเรียนจอง</span>';
+
+        var scoreInfo = eaGetGroupScore4Status_(b.groupId);
+        var rowClass = scoreInfo.isGraded ? ' class="ea-row-graded"' : '';
+        var scoreCellHtml = '';
+        if (scoreInfo.isGraded) {
+          var passIcon = (scoreInfo.score4 >= EA_PASS_SCORE) ? '✅' : '⚠️';
+          scoreCellHtml =
+            '<div class="mb-1"><span class="badge bg-success px-2 py-1">' + passIcon + ' ให้คะแนนแล้ว (' + scoreInfo.score4 + '/20)</span></div>' +
+            '<button type="button" class="btn btn-outline-success btn-sm py-1 px-2 fw-bold w-100" style="font-size:0.78rem;" onclick="eaOpenRubricModal(\'' + eaEscape_(b.groupId) + '\')">✏️ ดู/แก้ไขคะแนน</button>';
+        } else {
+          scoreCellHtml =
+            '<div class="mb-1"><span class="badge bg-secondary px-2 py-1">⏳ ยังไม่ให้คะแนน</span></div>' +
+            '<button type="button" class="btn btn-primary btn-sm py-1 px-2 fw-bold w-100 shadow-sm" style="font-size:0.78rem;" onclick="eaOpenRubricModal(\'' + eaEscape_(b.groupId) + '\')">📋 ประเมินสอบเค้าโครง</button>';
+        }
+
+        return '<tr' + rowClass + '>' +
+          '<td class="text-center fw-semibold">' + eaEscape_(eaFormatThaiDate_(b.date)) + '</td>' +
+          '<td class="text-center">' + eaEscape_(b.slotLabel) + '</td>' +
+          '<td><strong>' + eaEscape_(b.groupName) + '</strong> <span class="text-muted">(ห้อง ' + eaEscape_(b.room || '-') + ')</span>' +
+            '<div class="text-muted" style="font-size:0.78rem;">' + eaEscape_(b.projectTitle || '-') + '</div></td>' +
+          '<td class="text-center"><span class="badge ' + modeBadgeCls + '">' + eaEscape_(b.modeLabel) + '</span>' +
+            (b.examMode === 'online' && eaState.config.onlineMeetUrl
+              ? '<div class="mt-1"><a href="' + eaEscape_(eaNormalizeMeetUrl_(eaState.config.onlineMeetUrl)) + '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm py-0 px-2 fw-bold" style="font-size:0.75rem;">🎥 เข้าห้อง Meet</a></div>'
+              : '') +
+          '</td>' +
+          '<td class="text-center">' + scoreCellHtml + '</td>' +
+          '<td class="small">' +
+            (b.videoUrl
+              ? '<div class="mb-1"><a href="' + eaEscape_(b.videoUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-danger btn-sm py-0 px-2 fw-bold" style="font-size:0.75rem;">🎬 เปิดดูคลิปวิดีโอ</a></div>'
+              : (b.examMode === 'video' ? '<div class="mb-1"><span class="badge bg-warning-subtle text-dark border">⏳ รอส่งลิงก์คลิป</span></div>' : '')) +
+            '<div>' + eaEscape_(b.plainNote !== undefined ? (b.plainNote || (b.videoUrl ? '' : '-')) : (b.note || '-')) + '</div>' +
+          '</td>' +
+          '<td class="text-center">' + whoBadge + '</td>' +
+          '<td class="text-center">' +
+            '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="eaDeleteBooking(\'' + eaEscape_(b.groupId) + '\')">🗑️ ลบ</button>' +
+          '</td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    function eaDeleteBooking(groupId) {
+      var found = eaState.bookings.find(function(b) { return String(b.groupId) === String(groupId); });
+      var gName = found ? found.groupName : groupId;
+      if (!confirm('ยืนยันการลบคิวนัดสอบของกลุ่ม "' + gName + '" ใช่หรือไม่?')) return;
+
+      eaHideAlert_();
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            if (res.data) eaApplyExamScheduleData_(res.data, true);
+            eaShowAlert_('🗑️ ' + (res.message || 'ลบคิวนัดสอบเรียบร้อยแล้ว'), 'warning');
+          } else {
+            eaShowAlert_((res && res.message) ? res.message : 'ไม่สามารถลบคิวนัดสอบได้', 'danger');
+          }
+        })
+        .withFailureHandler(function(err) {
+          eaShowAlert_('เกิดข้อผิดพลาด: ' + (err.message || err), 'danger');
+        })
+        .deleteExamBookingByTeacher(groupId);
+    }
+
+    // =====================================================================
+    // แท็บที่ 2: ครูจัดลงกลุ่มสอบด้วยตนเอง (พร้อมการ์ดเลือกคาบแบบเห็นคิวสด)
+    // =====================================================================
+    function eaPopulateManualGroupDropdown() {
+      var roomSel = document.getElementById('eaManualRoomSelect');
+      var grpSel = document.getElementById('eaManualGroupSelect');
+      if (!grpSel) return;
+      var roomVal = roomSel ? roomSel.value : 'ALL';
+      var prevGrp = grpSel.value || '';
+
+      var filtered = eaState.groups.filter(function(g) {
+        if (roomVal === 'ALL') return true;
+        return ((g.room && String(g.room).trim()) ? String(g.room).trim() : 'ไม่ระบุห้อง') === roomVal;
+      });
+
+      grpSel.innerHTML = '<option value="">-- เลือกกลุ่มโครงงาน --</option>';
+      filtered.forEach(function(g) {
+        var existing = eaState.bookings.find(function(b) { return String(b.groupId) === String(g.groupId); });
+        var existTag = existing ? (' [มีนัดเดิม: ' + existing.date + ' ' + existing.slotLabel + ']') : '';
+        grpSel.innerHTML += '<option value="' + eaEscape_(g.groupId) + '"' + (g.groupId === prevGrp ? ' selected' : '') + '>' +
+          eaEscape_(g.groupName) + ' (ห้อง ' + eaEscape_(g.room || '-') + ') - ' + eaEscape_(g.projectTitle || 'ยังไม่ระบุชื่อโครงงาน') + eaEscape_(existTag) +
+        '</option>';
+      });
+    }
+
+    function eaRefreshManualSlots() {
+      var dateEl = document.getElementById('eaManualDateInput');
+      var slotSel = document.getElementById('eaManualSlotSelect');
+      var gridEl = document.getElementById('eaManualSlotCardsGrid');
+      var hintEl = document.getElementById('eaManualDateHint');
+      if (!dateEl || !slotSel) return;
+
+      var ymd = dateEl.value;
+      var dow = -1;
+      var holidayObj = null;
+
+      if (ymd) {
+        var parts = ymd.split('-');
+        if (parts.length === 3) {
+          dow = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])).getDay();
+        }
+        holidayObj = (eaState.config.holidays || []).find(function(h) { return String(h.date) === ymd; });
+      }
+
+      if (hintEl) {
+        if (!ymd) hintEl.innerHTML = '';
+        else if (holidayObj) hintEl.innerHTML = '<span class="text-danger fw-bold">🚫 วันหยุด/กิจกรรม: ' + eaEscape_(holidayObj.reason) + ' (นักเรียนจองไม่ได้ แต่ครูยังจัดลงเองได้)</span>';
+        else if (dow === 0 || dow === 6) hintEl.innerHTML = '<span class="text-primary fw-bold">📅 ' + eaEscape_(eaFormatThaiDate_(ymd)) + ' (เสาร์–อาทิตย์ / เฉพาะครูจัดลงได้)</span>';
+        else hintEl.innerHTML = '<span class="text-success fw-semibold">📅 ' + eaEscape_(eaFormatThaiDate_(ymd)) + '</span>';
+      }
+
+      var schedDay = (dow >= 1 && dow <= 5 && eaState.config.teachingSchedule[String(dow)]) ? eaState.config.teachingSchedule[String(dow)] : {};
+      var firstAvailableId = '';
+      var currentSelectedValid = false;
+
+      slotSel.innerHTML = '';
+      var cardsHtml = '';
+
+      eaState.timeSlots.forEach(function(slot) {
+        var slotBookings = eaState.bookings.filter(function(b) {
+          return String(b.date) === String(ymd) && String(b.slotId) === String(slot.id);
+        });
+        var count = slotBookings.length;
+        var isBlocked = Boolean(schedDay[slot.id]);
+        var isFull = count >= eaState.maxPerSlot;
+
+        if (!isFull && !firstAvailableId) firstAvailableId = slot.id;
+        if (!isFull && eaState.selectedManualSlotId === slot.id) currentSelectedValid = true;
+
+        var tag = isBlocked ? ' [🔒 คาบสอน - ครูลงได้]' : ' [🟢 คาบว่าง]';
+        var quotaTag = ' (' + count + '/' + eaState.maxPerSlot + ' กลุ่ม)' + (isFull ? ' - เต็มแล้ว' : '');
+        var opt = document.createElement('option');
+        opt.value = slot.id;
+        opt.text = slot.label + ' (' + slot.time + ')' + tag + quotaTag;
+        if (isFull) opt.disabled = true;
+        slotSel.appendChild(opt);
+      });
+
+      if (!currentSelectedValid) {
+        eaState.selectedManualSlotId = firstAvailableId;
+      }
+      if (eaState.selectedManualSlotId) {
+        slotSel.value = eaState.selectedManualSlotId;
+      }
+
+      eaState.timeSlots.forEach(function(slot) {
+        var slotBookings = eaState.bookings.filter(function(b) {
+          return String(b.date) === String(ymd) && String(b.slotId) === String(slot.id);
+        });
+        var count = slotBookings.length;
+        var isBlocked = Boolean(schedDay[slot.id]);
+        var isFull = count >= eaState.maxPerSlot;
+        var isSel = (eaState.selectedManualSlotId === slot.id && !isFull);
+
+        var cls = 'ea-slot-pick-card';
+        if (isFull) cls += ' is-full';
+        else if (isBlocked) cls += ' is-blocked';
+        if (isSel) cls += ' is-selected';
+
+        var badge = isFull
+          ? '<span class="badge bg-danger">เต็ม ' + count + '/' + eaState.maxPerSlot + '</span>'
+          : (isSel
+              ? '<span class="badge bg-success">✅ เลือกอยู่ ' + count + '/' + eaState.maxPerSlot + '</span>'
+              : (isBlocked
+                  ? '<span class="badge bg-warning text-dark">🔒 คาบสอน ' + count + '/' + eaState.maxPerSlot + '</span>'
+                  : '<span class="badge bg-success-subtle text-success border border-success">🟢 ว่าง ' + count + '/' + eaState.maxPerSlot + '</span>'));
+
+        var namesLine = slotBookings.length > 0
+          ? slotBookings.map(function(b) { return eaEscape_(b.groupName); }).join(', ')
+          : '<span class="text-muted">ยังไม่มีคิวสอบในคาบนี้</span>';
+
+        cardsHtml += '<div class="col-12 col-sm-6 col-lg-4">' +
+          '<button type="button" class="' + cls + '" ' + (isFull ? 'disabled' : 'onclick="eaSelectManualSlot(\'' + slot.id + '\')"') + '>' +
+            '<div class="d-flex justify-content-between align-items-center gap-1">' +
+              '<span class="fw-bold text-dark">' + eaEscape_(slot.label) + '</span>' +
+              badge +
+            '</div>' +
+            '<div class="small text-secondary mt-1">⏰ ' + eaEscape_(slot.time) + '</div>' +
+            '<div class="small text-truncate mt-1" style="font-size:0.78rem;">' + namesLine + '</div>' +
+          '</button>' +
+        '</div>';
+      });
+
+      if (gridEl) gridEl.innerHTML = cardsHtml;
+    }
+
+    function eaSelectManualSlot(slotId) {
+      eaState.selectedManualSlotId = slotId;
+      var slotSel = document.getElementById('eaManualSlotSelect');
+      if (slotSel) slotSel.value = slotId;
+      eaRefreshManualSlots();
+    }
+
+    function eaOnManualSlotDropdownChange(slotId) {
+      eaState.selectedManualSlotId = slotId;
+      eaRefreshManualSlots();
+    }
+
+    function eaSubmitTeacherManualBook() {
+      eaHideAlert_();
+      var dateVal = (document.getElementById('eaManualDateInput').value || '').trim();
+      var slotId = (document.getElementById('eaManualSlotSelect').value || eaState.selectedManualSlotId || '').trim();
+      var modeVal = (document.getElementById('eaManualModeSelect').value || 'normal').trim();
+      var groupId = (document.getElementById('eaManualGroupSelect').value || '').trim();
+      var noteVal = (document.getElementById('eaManualNoteInput').value || '').trim();
+
+      if (!dateVal) return eaShowAlert_('⚠️ กรุณาเลือกวันที่สอบก่อนครับ', 'warning');
+      if (!slotId) return eaShowAlert_('⚠️ กรุณาเลือกคาบสอบที่ยังไม่เต็ม 3 กลุ่มครับ', 'warning');
+      if (!groupId) return eaShowAlert_('⚠️ กรุณาเลือกกลุ่มนักเรียนที่ต้องการจัดลงสอบครับ', 'warning');
+
+      var btn = document.getElementById('eaManualBookBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = '⏳ กำลังบันทึกลงตารางสอบ...';
+      }
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerText = '✅ บันทึกลงตารางสอบให้กลุ่มนี้';
+          }
+          if (res && res.success) {
+            if (res.data) eaApplyExamScheduleData_(res.data, true);
+            var noteEl = document.getElementById('eaManualNoteInput');
+            if (noteEl) noteEl.value = '';
+            eaShowAlert_('✅ ' + (res.message || 'ลงตารางสอบให้กลุ่มเรียบร้อยแล้ว!'), 'success');
+          } else {
+            eaShowAlert_((res && res.message) ? res.message : 'ไม่สามารถบันทึกคิวสอบได้', 'danger');
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerText = '✅ บันทึกลงตารางสอบให้กลุ่มนี้';
+          }
+          eaShowAlert_('เกิดข้อผิดพลาด: ' + (err.message || err), 'danger');
+        })
+        .bookExamSlotByTeacher({
+          groupId: groupId,
+          date: dateVal,
+          slotId: slotId,
+          examMode: modeVal,
+          note: noteVal
+        });
+    }
+
+    // =====================================================================
+    // แท็บที่ 3: ตารางสอน จ.–ศ.
+    // =====================================================================
+    function eaUpdateUnsavedDot_() {
+      var dot = document.getElementById('eaTabUnsavedDot');
+      if (dot) dot.classList.toggle('hidden', !eaState.timetableDirty);
+    }
+
+    function eaRenderTimetable_() {
+      var tbody = document.getElementById('eaTimetableBody');
+      if (!tbody) return;
+      var sched = eaState.config.teachingSchedule || {};
+
+      tbody.innerHTML = eaState.timeSlots.map(function(slot) {
+        var rowCls = (slot.id === 'LUNCH') ? ' class="ea-lunch-row"' : '';
+        var colsHtml = ['1', '2', '3', '4', '5'].map(function(dayKey) {
+          var isBlocked = Boolean(sched[dayKey] && sched[dayKey][slot.id]);
+          var btnCls = isBlocked ? 'ea-cell-btn ea-cell-blocked' : 'ea-cell-btn ea-cell-open';
+          var btnTxt = isBlocked ? '🔒 ติดสอน (เฉพาะครู)' : '🟢 ว่าง (นักเรียนจองได้)';
+          return '<td class="p-1 text-center">' +
+            '<button type="button" class="' + btnCls + '" onclick="eaToggleTimetableCell(\'' + dayKey + '\', \'' + slot.id + '\')">' +
+              btnTxt +
+            '</button>' +
+          '</td>';
+        }).join('');
+
+        return '<tr' + rowCls + '>' +
+          '<th class="text-start px-3">' +
+            '<div class="fw-bold">' + eaEscape_(slot.label) + '</div>' +
+            '<div class="small fw-normal text-muted">' + eaEscape_(slot.time) + '</div>' +
+          '</th>' +
+          colsHtml +
+        '</tr>';
+      }).join('');
+    }
+
+    function eaToggleTimetableCell(dayKey, slotId) {
+      if (!eaState.config.teachingSchedule[dayKey]) eaState.config.teachingSchedule[dayKey] = {};
+      eaState.config.teachingSchedule[dayKey][slotId] = !Boolean(eaState.config.teachingSchedule[dayKey][slotId]);
+      eaState.timetableDirty = true;
+      eaUpdateUnsavedDot_();
+      eaRenderTimetable_();
+    }
+
+    function eaToggleWholeDay(dayKey) {
+      if (!eaState.config.teachingSchedule[dayKey]) eaState.config.teachingSchedule[dayKey] = {};
+      var allBlocked = eaState.timeSlots.every(function(slot) {
+        return Boolean(eaState.config.teachingSchedule[dayKey][slot.id]);
+      });
+      var nextVal = !allBlocked;
+      eaState.timeSlots.forEach(function(slot) {
+        eaState.config.teachingSchedule[dayKey][slot.id] = nextVal;
+      });
+      eaState.timetableDirty = true;
+      eaUpdateUnsavedDot_();
+      eaRenderTimetable_();
+    }
+
+    function eaBulkSetTimetable(blockedVal) {
+      ['1', '2', '3', '4', '5'].forEach(function(d) {
+        eaState.config.teachingSchedule[d] = {};
+        eaState.timeSlots.forEach(function(slot) {
+          eaState.config.teachingSchedule[d][slot.id] = Boolean(blockedVal);
+        });
+      });
+      eaState.timetableDirty = true;
+      eaUpdateUnsavedDot_();
+      eaRenderTimetable_();
+    }
+
+    // =====================================================================
+    // แท็บที่ 4: วันหยุด / วันกิจกรรม
+    // =====================================================================
+    function eaRenderHolidaysTable_() {
+      var tbody = document.getElementById('eaHolidaysTableBody');
+      if (!tbody) return;
+      var list = (eaState.config.holidays || []).slice().sort(function(a, b) {
+        return String(a.date).localeCompare(String(b.date));
+      });
+
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-4">ยังไม่มีวันหยุด/วันกิจกรรมที่กำหนดไว้</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map(function(h) {
+        return '<tr>' +
+          '<td class="fw-bold text-danger">' + eaEscape_(eaFormatThaiDate_(h.date)) + '</td>' +
+          '<td>' + eaEscape_(h.reason || '-') + '</td>' +
+          '<td class="text-center">' +
+            '<button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="eaRemoveHolidayItem(\'' + eaEscape_(h.date) + '\')">🗑️ ลบ</button>' +
+          '</td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    function eaAddHolidayItem() {
+      eaHideAlert_();
+      var dateEl = document.getElementById('eaHolidayDateInput');
+      var reasonEl = document.getElementById('eaHolidayReasonInput');
+      var dateVal = dateEl ? dateEl.value.trim() : '';
+      var reasonVal = reasonEl ? reasonEl.value.trim() : '';
+
+      if (!dateVal) return eaShowAlert_('⚠️ กรุณาเลือกวันที่ที่ต้องการกำหนดเป็นวันหยุด/วันกิจกรรมก่อนครับ', 'warning');
+      if (!reasonVal) return eaShowAlert_('⚠️ กรุณาระบุเหตุผลหรือหมายเหตุสำหรับวันที่หยุด (เช่น วันกีฬาสี, ประชุมครู)', 'warning');
+
+      var list = eaState.config.holidays || [];
+      var updated = false;
+      for (var i = 0; i < list.length; i++) {
+        if (String(list[i].date) === dateVal) {
+          list[i].reason = reasonVal;
+          updated = true;
+          break;
+        }
+      }
+      if (!updated) list.push({ date: dateVal, reason: reasonVal });
+      eaState.config.holidays = list;
+
+      if (dateEl) dateEl.value = '';
+      if (reasonEl) reasonEl.value = '';
+
+      eaRenderHolidaysTable_();
+      eaSaveConfigToServer('holiday');
+    }
+
+    function eaRemoveHolidayItem(dateVal) {
+      if (!confirm('ต้องการลบวันหยุด ' + eaFormatThaiDate_(dateVal) + ' ออกจากรายการใช่หรือไม่?')) return;
+      eaState.config.holidays = (eaState.config.holidays || []).filter(function(h) {
+        return String(h.date) !== String(dateVal);
+      });
+      eaRenderHolidaysTable_();
+      eaSaveConfigToServer('holiday');
+    }
+
+    // =====================================================================
+    // หน้าต่างแบบประเมินสอบเค้าโครง (Scoring Rubric 5 หัวข้อ x 4 ระดับ = 20 คะแนน)
+    // ใช้คีย์ localStorage และฟังก์ชันบันทึกเดียวกับ Teacher.html 100%
+    // =====================================================================
+    function eaRubricStorageKey_(groupId) {
+      return 'ng30202_proposal_rubric_' + String(groupId || '').trim();
+    }
+
+    function eaLoadSavedRubric_(groupId) {
+      try {
+        var raw = localStorage.getItem(eaRubricStorageKey_(groupId));
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    }
+
+    function eaSaveRubricLocal_(groupId, selectionsObj, totalScore) {
+      try {
+        localStorage.setItem(eaRubricStorageKey_(groupId), JSON.stringify({
+          selections: selectionsObj,
+          total: totalScore,
+          updatedAt: new Date().getTime()
+        }));
+      } catch (e) {}
+    }
+
+    function eaOpenRubricModal(groupId) {
+      var gid = String(groupId || '').trim();
+      var fullGrp = eaState.fullGroupsMap[gid] || null;
+      var booking = eaState.bookings.find(function(b) { return String(b.groupId) === gid; }) || null;
+      var pubGrp = eaState.groups.find(function(g) { return String(g.groupId) === gid; }) || null;
+
+      var group = fullGrp || {
+        groupId: gid,
+        groupName: (booking && booking.groupName) || (pubGrp && pubGrp.groupName) || gid,
+        projectTitle: (booking && booking.projectTitle) || (pubGrp && pubGrp.projectTitle) || '-',
+        members: [],
+        scores: {}
+      };
+
+      eaCloseRubricModal();
+      eaRubricActiveGroupId = gid;
+      eaRubricSelections = {};
+
+      var saved = eaLoadSavedRubric_(gid);
+      if (saved && saved.selections) {
+        for (var k = 1; k <= 5; k++) {
+          if (saved.selections[k] >= 1 && saved.selections[k] <= 4) {
+            eaRubricSelections[k] = Number(saved.selections[k]);
+          }
+        }
+      }
+
+      var memberText = (group.members || []).map(function(m, idx) {
+        return (idx + 1) + '. ' + (m.fullName || '-') + ' (ห้อง ' + (m.room || '-') + ' เลขที่ ' + (m.number || '-') + ')';
+      }).join(' | ');
+
+      var criteriaCardsHtml = EA_PROPOSAL_RUBRIC_ITEMS.map(function(item) {
+        var levelsHtml = item.levels.map(function(lv) {
+          var isSel = eaRubricSelections[item.id] === lv.score;
+          var selClass = isSel ? (' selected-' + lv.score) : '';
+          return '<div class="col-12 col-sm-6 col-lg-3">' +
+            '<button type="button" id="eaRubricBtn_' + item.id + '_' + lv.score + '" class="rubric-level-btn' + selClass + '" ' +
+            'onclick="eaSelectRubricLevel(' + item.id + ', ' + lv.score + ')">' +
+              '<div class="rubric-lvl-head">' +
+                '<span>' + lv.score + ' คะแนน (' + lv.label + ')</span>' +
+                '<span class="rubric-check-icon">' + (isSel ? '✅' : '○') + '</span>' +
+              '</div>' +
+              '<div class="rubric-lvl-desc">' + eaEscape_(lv.desc) + '</div>' +
+            '</button>' +
+          '</div>';
+        }).join('');
+
+        var curScore = eaRubricSelections[item.id];
+        var badgeHtml = curScore
+          ? '<span id="eaRubricBadge_' + item.id + '" class="badge ' + (curScore >= 3 ? 'bg-success' : (curScore === 2 ? 'bg-warning text-dark' : 'bg-danger')) + ' fs-6 px-3 py-1">' + curScore + ' / 4 คะแนน</span>'
+          : '<span id="eaRubricBadge_' + item.id + '" class="badge bg-secondary px-3 py-1">ยังไม่ได้เลือกคะแนน</span>';
+
+        return '<div id="eaRubricCard_' + item.id + '" class="rubric-criterion-card">' +
+          '<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">' +
+            '<div class="fw-bold text-dark fs-6">' + eaEscape_(item.title) + ' <span class="text-muted small fw-normal">(4 คะแนน)</span></div>' +
+            badgeHtml +
+          '</div>' +
+          '<div class="row g-2">' + levelsHtml + '</div>' +
+        '</div>';
+      }).join('');
+
+      var hasSc4 = (group.scores && group.scores.score4 !== '' && group.scores.score4 !== undefined && group.scores.score4 !== null);
+
+      var modalEl = document.createElement('div');
+      modalEl.id = 'eaRubricModalBackdrop';
+      modalEl.className = 'rubric-modal-backdrop';
+      modalEl.onclick = function(ev) {
+        if (ev.target === modalEl) eaCloseRubricModal();
+      };
+
+      modalEl.innerHTML =
+        '<div class="rubric-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="eaRubricTitle">' +
+          '<div class="rubric-modal-header">' +
+            '<div class="d-flex justify-content-between align-items-start gap-2">' +
+              '<div>' +
+                '<h5 id="eaRubricTitle" class="fw-bold m-0">📋 แบบประเมินการสอบเค้าโครงโครงงานอาชีพ (ครั้งที่ 4 - เต็ม 20 คะแนน)</h5>' +
+                '<div class="mt-1 small"><strong>กลุ่ม:</strong> ' + eaEscape_(group.groupName) + ' (' + eaEscape_(group.groupId) + ') | <strong>โครงงาน:</strong> ' + eaEscape_(group.projectTitle || '(ยังไม่ระบุ)') + '</div>' +
+                (memberText ? '<div class="small text-warning mt-1"><strong>สมาชิก:</strong> ' + eaEscape_(memberText) + '</div>' : '') +
+                (hasSc4
+                  ? '<div class="mt-1"><span class="badge bg-light text-success fw-bold">✅ คะแนนในระบบปัจจุบัน: ' + eaEscape_(group.scores.score4) + ' / 20 คะแนน</span></div>'
+                  : '<div class="mt-1"><span class="badge bg-warning text-dark">⏳ ยังไม่ได้บันทึกคะแนนสอบเค้าโครงลงระบบ</span></div>') +
+              '</div>' +
+              '<button type="button" class="btn btn-light btn-sm fw-bold px-3" onclick="eaCloseRubricModal()">✕ ปิด</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="rubric-modal-body">' +
+            '<div id="eaRubricInlineAlert" class="alert alert-danger py-2 px-3 small fw-bold hidden mb-3"></div>' +
+            '<div class="alert alert-info py-2 px-3 small mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">' +
+              '<span>💡 แตะเลือกระดับคะแนน (1–4 คะแนน) ให้ครบทั้ง <strong>5 หัวข้อ</strong> แล้วกดบันทึกเพื่อส่งคะแนนลงระบบทันที</span>' +
+              '<span class="badge bg-dark">เกณฑ์ผ่าน: 12 คะแนนขึ้นไป (60%)</span>' +
+            '</div>' +
+            criteriaCardsHtml +
+          '</div>' +
+          '<div class="rubric-modal-footer">' +
+            '<div class="d-flex justify-content-between align-items-center flex-wrap gap-3">' +
+              '<div>' +
+                '<div class="d-flex align-items-center flex-wrap gap-2">' +
+                  '<span class="fw-bold fs-5 text-dark">คะแนนรวม: <span id="eaRubricLiveTotal" class="text-primary">0</span> / 20 คะแนน</span>' +
+                  '<span id="eaRubricCountBadge" class="badge bg-secondary">เลือกแล้ว 0 / 5 หัวข้อ</span>' +
+                  '<span id="eaRubricPassBadge" class="badge bg-light text-muted border">รอประเมินครบ 5 หัวข้อ</span>' +
+                '</div>' +
+                '<div id="eaRubricWarnText" class="small text-danger fw-semibold mt-1 hidden"></div>' +
+              '</div>' +
+              '<div class="d-flex gap-2 flex-wrap">' +
+                '<button type="button" class="btn btn-outline-secondary fw-bold" onclick="eaResetRubricSelections()">🔄 ล้างคะแนน</button>' +
+                '<button type="button" class="btn btn-outline-danger fw-bold" onclick="eaCloseRubricModal()">ยกเลิก</button>' +
+                '<button type="button" id="eaBtnSaveRubric" class="btn btn-success px-4 fw-bold shadow-sm" onclick="eaSubmitRubricScore()">💾 ยืนยันและบันทึกลงระบบทันที</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      document.body.appendChild(modalEl);
+      document.body.style.overflow = 'hidden';
+      eaUpdateRubricSummaryLive_();
+    }
+
+    function eaCloseRubricModal() {
+      var existing = document.getElementById('eaRubricModalBackdrop');
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      document.body.style.overflow = '';
+      eaRubricActiveGroupId = null;
+      eaRubricSelections = {};
+    }
+
+    function eaSelectRubricLevel(criterionId, scoreVal) {
+      eaRubricSelections[criterionId] = Number(scoreVal);
+      for (var s = 1; s <= 4; s++) {
+        var btn = document.getElementById('eaRubricBtn_' + criterionId + '_' + s);
+        if (!btn) continue;
+        btn.classList.remove('selected-1', 'selected-2', 'selected-3', 'selected-4');
+        var icon = btn.querySelector('.rubric-check-icon');
+        if (s === Number(scoreVal)) {
+          btn.classList.add('selected-' + s);
+          if (icon) icon.innerText = '✅';
+        } else {
+          if (icon) icon.innerText = '○';
+        }
+      }
+      var card = document.getElementById('eaRubricCard_' + criterionId);
+      if (card) card.classList.remove('rubric-missing');
+      var badge = document.getElementById('eaRubricBadge_' + criterionId);
+      if (badge) {
+        badge.className = 'badge fs-6 px-3 py-1 ' + (scoreVal >= 3 ? 'bg-success' : (scoreVal === 2 ? 'bg-warning text-dark' : 'bg-danger'));
+        badge.innerText = scoreVal + ' / 4 คะแนน';
+      }
+      var alertEl = document.getElementById('eaRubricInlineAlert');
+      if (alertEl) alertEl.classList.add('hidden');
+      eaUpdateRubricSummaryLive_();
+    }
+
+    function eaResetRubricSelections() {
+      eaRubricSelections = {};
+      for (var i = 1; i <= 5; i++) {
+        var card = document.getElementById('eaRubricCard_' + i);
+        if (card) card.classList.remove('rubric-missing');
+        var badge = document.getElementById('eaRubricBadge_' + i);
+        if (badge) {
+          badge.className = 'badge bg-secondary px-3 py-1';
+          badge.innerText = 'ยังไม่ได้เลือกคะแนน';
+        }
+        for (var s = 1; s <= 4; s++) {
+          var btn = document.getElementById('eaRubricBtn_' + i + '_' + s);
+          if (!btn) continue;
+          btn.classList.remove('selected-1', 'selected-2', 'selected-3', 'selected-4');
+          var icon = btn.querySelector('.rubric-check-icon');
+          if (icon) icon.innerText = '○';
+        }
+      }
+      eaUpdateRubricSummaryLive_();
+    }
+
+    function eaUpdateRubricSummaryLive_() {
+      var count = 0, total = 0;
+      for (var i = 1; i <= 5; i++) {
+        if (eaRubricSelections[i] !== undefined) {
+          count++;
+          total += Number(eaRubricSelections[i]) || 0;
+        }
+      }
+      var totalEl = document.getElementById('eaRubricLiveTotal');
+      if (totalEl) totalEl.innerText = total;
+      var cntBadge = document.getElementById('eaRubricCountBadge');
+      if (cntBadge) {
+        cntBadge.className = 'badge ' + (count === 5 ? 'bg-success' : 'bg-secondary');
+        cntBadge.innerText = 'เลือกแล้ว ' + count + ' / 5 หัวข้อ';
+      }
+      var passBadge = document.getElementById('eaRubricPassBadge');
+      if (passBadge) {
+        if (count < 5) {
+          passBadge.className = 'badge bg-light text-muted border';
+          passBadge.innerText = 'รอประเมินให้ครบ 5 หัวข้อ';
+        } else if (total >= EA_PASS_SCORE) {
+          passBadge.className = 'badge bg-success';
+          passBadge.innerText = '✅ ผ่านเกณฑ์ (≥ 12 คะแนน)';
+        } else {
+          passBadge.className = 'badge bg-danger';
+          passBadge.innerText = '⚠️ ไม่ผ่านเกณฑ์ (< 12 คะแนน)';
+        }
+      }
+      var warnEl = document.getElementById('eaRubricWarnText');
+      if (warnEl) {
+        if (eaRubricSelections[2] === 1) {
+          warnEl.innerText = '⚠️ หมายเหตุ: หัวข้อที่ 2 ได้ 1 คะแนน แนะนำให้กลุ่มปรับแก้ตัวเลขต้นทุน/แผนตลาดก่อนลงมือทำจริง';
+          warnEl.classList.remove('hidden');
+        } else {
+          warnEl.classList.add('hidden');
+        }
+      }
+      var btn = document.getElementById('eaBtnSaveRubric');
+      if (btn && !btn.disabled) {
+        btn.innerText = (count === 5)
+          ? ('💾 ยืนยันและบันทึกลงระบบทันที (' + total + ' / 20)')
+          : ('💾 ยืนยันและบันทึกทันที (เลือกแล้ว ' + count + '/5)');
+      }
+    }
+
+    function eaSubmitRubricScore() {
+      if (!eaRubricActiveGroupId) return;
+      var missingIds = [];
+      var totalScore = 0;
+      for (var i = 1; i <= 5; i++) {
+        var card = document.getElementById('eaRubricCard_' + i);
+        if (eaRubricSelections[i] === undefined) {
+          missingIds.push(i);
+          if (card) card.classList.add('rubric-missing');
+        } else {
+          if (card) card.classList.remove('rubric-missing');
+          totalScore += Number(eaRubricSelections[i]) || 0;
+        }
+      }
+
+      if (missingIds.length > 0) {
+        var alertEl = document.getElementById('eaRubricInlineAlert');
+        if (alertEl) {
+          alertEl.innerText = '⚠️ กรุณาให้คะแนนให้ครบทั้ง 5 หัวข้อก่อนกดบันทึก (ยังขาดหัวข้อที่: ' + missingIds.join(', ') + ')';
+          alertEl.classList.remove('hidden');
+        }
+        var firstMissing = document.getElementById('eaRubricCard_' + missingIds[0]);
+        if (firstMissing) firstMissing.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+
+      var targetGroupId = eaRubricActiveGroupId;
+      var fullGrp = eaState.fullGroupsMap[targetGroupId] || null;
+      var booking = eaState.bookings.find(function(b) { return String(b.groupId) === targetGroupId; }) || null;
+      var groupName = (fullGrp && fullGrp.groupName) || (booking && booking.groupName) || targetGroupId;
+      var s5Val = (fullGrp && fullGrp.scores && fullGrp.scores.score5 !== '' && fullGrp.scores.score5 !== undefined) ? fullGrp.scores.score5 : '';
+      var s6Val = (fullGrp && fullGrp.scores && fullGrp.scores.score6 !== '' && fullGrp.scores.score6 !== undefined) ? fullGrp.scores.score6 : '';
+
+      eaSaveRubricLocal_(targetGroupId, Object.assign({}, eaRubricSelections), totalScore);
+
+      var btn = document.getElementById('eaBtnSaveRubric');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = '⏳ กำลังบันทึกคะแนนลงระบบ...';
+      }
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            if (res.dashboard && Array.isArray(res.dashboard.groups)) {
+              eaApplyDashboardGroupsMap_(res.dashboard.groups);
+            } else {
+              if (!eaState.fullGroupsMap[targetGroupId]) {
+                eaState.fullGroupsMap[targetGroupId] = { groupId: targetGroupId, groupName: groupName, scores: {} };
+              }
+              eaState.fullGroupsMap[targetGroupId].scores = eaState.fullGroupsMap[targetGroupId].scores || {};
+              eaState.fullGroupsMap[targetGroupId].scores.score4 = totalScore;
+            }
+            eaCloseRubricModal();
+            eaRenderKpiCards_();
+            eaRenderBookingsTable();
+            eaShowAlert_('✅ บันทึกคะแนนสอบเค้าโครง (ครั้งที่ 4) ของกลุ่ม "' + groupName + '" = ' + totalScore + ' / 20 คะแนน ลงระบบเรียบร้อยแล้ว!', 'success');
+          } else {
+            if (btn) {
+              btn.disabled = false;
+              eaUpdateRubricSummaryLive_();
+            }
+            var errEl = document.getElementById('eaRubricInlineAlert');
+            if (errEl) {
+              errEl.innerText = '❌ บันทึกลงระบบไม่สำเร็จ: ' + ((res && res.message) ? res.message : 'ไม่ทราบสาเหตุ');
+              errEl.classList.remove('hidden');
+            }
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (btn) {
+            btn.disabled = false;
+            eaUpdateRubricSummaryLive_();
+          }
+          var errEl = document.getElementById('eaRubricInlineAlert');
+          if (errEl) {
+            errEl.innerText = '❌ เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + (err.message || err);
+            errEl.classList.remove('hidden');
+          }
+        })
+        .saveTeacherManualScores(targetGroupId, groupName, totalScore, s5Val, s6Val);
+    }
+
+    document.addEventListener('keydown', function(ev) {
+      if (ev.key === 'Escape' && document.getElementById('eaRubricModalBackdrop')) {
+        eaCloseRubricModal();
+      }
+    });
+
+    // =====================================================================
+    // เริ่มต้นทำงานเมื่อโหลดหน้าเว็บเสร็จ
+    // =====================================================================
+    window.addEventListener('DOMContentLoaded', function() {
+      eaLoadSystemHeader_();
+      if (eaIsAuthenticated_()) {
+        eaEnterAppScreen_();
+      } else {
+        document.getElementById('eaLoginScreen').classList.remove('hidden');
+        document.getElementById('eaAppScreen').classList.add('hidden');
+      }
+    });
+  </script>
+</body>
+</html>
