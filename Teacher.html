@@ -541,33 +541,8 @@
   }
 
   function buildRubricSummaryBadgeHtml_(groupId) {
-    var saved = loadSavedRubricForGroup_(groupId);
-    if (!saved || !saved.selections) return '';
-    var parts = [];
-    for (var i = 1; i <= 5; i++) {
-      var val = (saved.selections[i] !== undefined) ? saved.selections[i] : saved.selections[String(i)];
-      if (val === undefined) return '';
-      parts.push('ข้อ' + i + '(' + val + ')');
-    }
-    var total = Number(saved.total) || 0;
-    var passed = total >= PROPOSAL_RUBRIC_PASS_SCORE;
-    var item2Val = (saved.selections[2] !== undefined) ? saved.selections[2] : saved.selections['2'];
-    var warnItem2 = Number(item2Val) === 1;
-    var statusTag = passed
-      ? '<span class="badge bg-success ms-1">ผ่านเกณฑ์</span>'
-      : '<span class="badge bg-danger ms-1">ต่ำกว่าเกณฑ์ (12)</span>';
-    var savedTag = saved.savedOnServer
-      ? '<div class="text-success mt-1" style="font-size:0.76rem;">📌 บันทึกหลักฐานในระบบแล้ว' + (saved.updatedAt && typeof saved.updatedAt === 'string' ? (' | 🕒 ' + safeRubricEscape_(saved.updatedAt)) : '') + '</div>'
-      : (saved.isPendingDraft ? '<div class="text-warning-emphasis mt-1" style="font-size:0.76rem;">⏳ รอกดปุ่มบันทึกคะแนนลงระบบ</div>' : '');
-    var extraWarn = warnItem2
-      ? '<div class="text-danger mt-1 fw-semibold">⚠️ ข้อ 2 ได้ 1 คะแนน ควรให้กลุ่มปรับแก้ต้นทุน/ตลาดก่อนลงมือทำจริง</div>'
-      : '';
-
-    return '<div class="mt-2 p-2 rounded bg-light border small">' +
-      '<div class="fw-semibold text-dark">📊 ผลประเมินรายข้อ: ' + parts.join(' + ') + ' = <span class="text-primary fw-bold">' + total + '/20</span>' + statusTag + '</div>' +
-      savedTag +
-      extraWarn +
-    '</div>';
+    // ไม่แสดงข้อความแจกแจง ข้อ1(...) ข้อ2(...) บนหน้าเว็บ (ดูรายละเอียดได้เมื่อกดเปิดหน้าต่างแบบประเมิน)
+    return '';
   }
 
   function openProposalRubricModal(groupId, sourceContext) {
@@ -1150,24 +1125,8 @@
   }
 
   function buildExtraRubricSummaryBadgeHtml_(assessmentNum, groupId) {
-    var meta = getExtraRubricMeta_(assessmentNum);
-    var saved = loadSavedExtraRubric_(assessmentNum, groupId);
-    if (!saved || !saved.selections) return '';
-    var parts = [];
-    for (var i = 0; i < meta.items.length; i++) {
-      var id = meta.items[i].id;
-      var val = (saved.selections[id] !== undefined) ? saved.selections[id] : saved.selections[String(id)];
-      if (val === undefined) return '';
-      parts.push('ข้อ' + id + '(' + val + ')');
-    }
-    var total = Number(saved.total) || 0;
-    var savedTag = saved.savedOnServer
-      ? '<div class="text-success mt-1" style="font-size:0.76rem;">📌 บันทึกหลักฐานในระบบแล้ว' + (saved.updatedAt && typeof saved.updatedAt === 'string' ? (' | 🕒 ' + safeRubricEscape_(saved.updatedAt)) : '') + '</div>'
-      : (saved.isPendingDraft ? '<div class="text-warning-emphasis mt-1" style="font-size:0.76rem;">⏳ รอกดปุ่มบันทึกคะแนนลงระบบ</div>' : '');
-    return '<div class="mt-2 p-2 rounded bg-light border small">' +
-      '<div class="fw-semibold text-dark">📊 ผลประเมินรายข้อ: ' + parts.join(' + ') + ' = <span class="text-primary fw-bold">' + total + '/' + meta.maxTotal + ' คะแนน</span></div>' +
-      savedTag +
-    '</div>';
+    // ไม่แสดงข้อความแจกแจง ข้อ1(...) ข้อ2(...) บนหน้าเว็บ (ดูรายละเอียดได้เมื่อกดเปิดหน้าต่างแบบประเมิน)
+    return '';
   }
 
   function getExtraRubricSelectedClass_(assessmentNum, scoreVal) {
