@@ -1321,18 +1321,6 @@
       return { isGraded: false, score4: null, rubric4: rubric4 };
     }
 
-    function eaFormatRubricCompactLine_(rubricObj) {
-      if (!rubricObj || !rubricObj.selections) return '';
-      var parts = [];
-      for (var i = 1; i <= 5; i++) {
-        var v = (rubricObj.selections[i] !== undefined) ? rubricObj.selections[i] : rubricObj.selections[String(i)];
-        if (v === undefined) return '';
-        parts.push('ข้อ' + i + '(' + v + ')');
-      }
-      var titleAttr = rubricObj.updatedAt ? (' title="บันทึกหลักฐานเมื่อ: ' + eaEscape_(rubricObj.updatedAt) + '"') : '';
-      return '<div class="text-muted mb-1" style="font-size:0.7rem; line-height:1.25;"' + titleAttr + '>' + parts.join(' ') + '</div>';
-    }
-
     function eaRenderKpiCards_() {
       var totalGroups = eaState.groups.length;
       var totalBooked = eaState.bookings.length;
@@ -1736,10 +1724,8 @@
         var scoreCellHtml = '';
         if (scoreInfo.isGraded) {
           var passIcon = (scoreInfo.score4 >= EA_PASS_SCORE) ? '✅' : '⚠️';
-          var breakdownHtml = eaFormatRubricCompactLine_(scoreInfo.rubric4);
           scoreCellHtml =
             '<div class="mb-1"><span class="badge bg-success px-2 py-1">' + passIcon + ' ให้คะแนนแล้ว (' + scoreInfo.score4 + '/20)</span></div>' +
-            breakdownHtml +
             '<button type="button" class="btn btn-outline-success btn-sm py-1 px-2 fw-bold w-100" style="font-size:0.78rem;" onclick="eaOpenRubricModal(\'' + eaEscape_(b.groupId) + '\')">✏️ ดู/แก้ไขคะแนน</button>';
         } else {
           scoreCellHtml =
