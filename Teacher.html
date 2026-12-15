@@ -476,6 +476,7 @@
   window.__teacherGroupsMap = {};
   window.__teacherAllGroupsMap = {};
   window.__teacherPendingScore4 = {};
+  window.__teacherPendingRubrics = {}; // เก็บร่างเกณฑ์ประเมินกรณีครูเลือก 'เติมลงช่อง' ก่อนกดบันทึก
   window.isRubricModalOpen = false;
   var activeRubricSourceContext = 'card';
   var activeRubricGroupId = null;
@@ -494,9 +495,32 @@
     return 'ng30202_proposal_rubric_' + String(groupId || '').trim();
   }
 
+  function getServerRubricRecord_(assessmentNum, groupId) {
+    var gid = String(groupId || '').trim();
+    var grp = (window.__teacherAllGroupsMap && window.__teacherAllGroupsMap[gid]) ||
+              (window.__teacherGroupsMap && window.__teacherGroupsMap[gid]) || null;
+    if (grp && grp.scores && grp.scores.rubricDetails) {
+      var rec = grp.scores.rubricDetails[String(assessmentNum)] || grp.scores.rubricDetails[Number(assessmentNum)];
+      if (rec && rec.selections && typeof rec.selections === 'object') {
+        return Object.assign({}, rec, { savedOnServer: true });
+      }
+    }
+    return null;
+  }
+
   function loadSavedRubricForGroup_(groupId) {
+    var gid = String(groupId || '').trim();
+    // 1) หากครูเพิ่งกด 'เติมลงช่องครั้งที่ 4' ไว้ (รอบันทึก) ให้แสดงค่าล่าสุดที่เลือก
+    var pending = window.__teacherPendingRubrics && window.__teacherPendingRubrics[gid + '_4'];
+    if (pending && pending.selections) {
+      return Object.assign({}, pending, { savedOnServer: false, isPendingDraft: true });
+    }
+    // 2) อ่านหลักฐานถาวรจาก Google Sheets (คงอยู่ทุกอุปกรณ์/ทุกเบราว์เซอร์)
+    var serverRec = getServerRubricRecord_(4, gid);
+    if (serverRec) return serverRec;
+    // 3) สำรองจาก localStorage ในเครื่อง (กรณีข้อมูลเก่าก่อนอัปเดต)
     try {
-      var raw = localStorage.getItem(getRubricStorageKey_(groupId));
+      var raw = localStorage.getItem(getRubricStorageKey_(gid));
       if (!raw) return null;
       var parsed = JSON.parse(raw);
       return (parsed && typeof parsed === 'object') ? parsed : null;
@@ -521,21 +545,27 @@
     if (!saved || !saved.selections) return '';
     var parts = [];
     for (var i = 1; i <= 5; i++) {
-      if (saved.selections[i] === undefined) return '';
-      parts.push('ข้อ' + i + '(' + saved.selections[i] + ')');
+      var val = (saved.selections[i] !== undefined) ? saved.selections[i] : saved.selections[String(i)];
+      if (val === undefined) return '';
+      parts.push('ข้อ' + i + '(' + val + ')');
     }
     var total = Number(saved.total) || 0;
     var passed = total >= PROPOSAL_RUBRIC_PASS_SCORE;
-    var warnItem2 = Number(saved.selections[2]) === 1;
+    var item2Val = (saved.selections[2] !== undefined) ? saved.selections[2] : saved.selections['2'];
+    var warnItem2 = Number(item2Val) === 1;
     var statusTag = passed
       ? '<span class="badge bg-success ms-1">ผ่านเกณฑ์</span>'
       : '<span class="badge bg-danger ms-1">ต่ำกว่าเกณฑ์ (12)</span>';
+    var savedTag = saved.savedOnServer
+      ? '<div class="text-success mt-1" style="font-size:0.76rem;">📌 บันทึกหลักฐานในระบบแล้ว' + (saved.updatedAt && typeof saved.updatedAt === 'string' ? (' | 🕒 ' + safeRubricEscape_(saved.updatedAt)) : '') + '</div>'
+      : (saved.isPendingDraft ? '<div class="text-warning-emphasis mt-1" style="font-size:0.76rem;">⏳ รอกดปุ่มบันทึกคะแนนลงระบบ</div>' : '');
     var extraWarn = warnItem2
       ? '<div class="text-danger mt-1 fw-semibold">⚠️ ข้อ 2 ได้ 1 คะแนน ควรให้กลุ่มปรับแก้ต้นทุน/ตลาดก่อนลงมือทำจริง</div>'
       : '';
 
     return '<div class="mt-2 p-2 rounded bg-light border small">' +
-      '<div class="fw-semibold text-dark">📊 ผลประเมินรูบริกล่าสุด: ' + parts.join(' + ') + ' = <span class="text-primary fw-bold">' + total + '/20</span>' + statusTag + '</div>' +
+      '<div class="fw-semibold text-dark">📊 ผลประเมินรายข้อ: ' + parts.join(' + ') + ' = <span class="text-primary fw-bold">' + total + '/20</span>' + statusTag + '</div>' +
+      savedTag +
       extraWarn +
     '</div>';
   }
@@ -563,24 +593,19 @@
     activeRubricGroupId = groupId;
     activeRubricSelections = {};
 
-    // โหลดคะแนนเดิมที่เคยเลือกไว้ (ถ้ามี)
+    // โหลดหลักฐานคะแนนรายข้อเดิมที่เคยบันทึกไว้ (จาก Google Sheets เป็นหลัก)
     var saved = loadSavedRubricForGroup_(groupId);
-    if (saved && saved.selections) {
-      for (var k = 1; k <= 5; k++) {
-        if (saved.selections[k] >= 1 && saved.selections[k] <= 4) {
-          activeRubricSelections[k] = Number(saved.selections[k]);
-        }
-      }
-    }
 
     // ลบหน้าต่างเก่าถ้าค้างอยู่
     closeProposalRubricModal();
 
     activeRubricGroupId = groupId;
+    activeRubricSelections = {};
     if (saved && saved.selections) {
       for (var j = 1; j <= 5; j++) {
-        if (saved.selections[j] >= 1 && saved.selections[j] <= 4) {
-          activeRubricSelections[j] = Number(saved.selections[j]);
+        var sv = (saved.selections[j] !== undefined) ? saved.selections[j] : saved.selections[String(j)];
+        if (sv !== undefined && Number(sv) >= 1 && Number(sv) <= 4) {
+          activeRubricSelections[j] = Number(sv);
         }
       }
     }
@@ -635,7 +660,8 @@
               '<div class="mt-1 small"><strong>กลุ่ม:</strong> ' + safeRubricEscape_(group.groupName) + ' (' + safeRubricEscape_(group.groupId) + ') | <strong>โครงงาน:</strong> ' + safeRubricEscape_(group.projectTitle || '(ยังไม่ระบุ)') + '</div>' +
               '<div class="small text-warning mt-1"><strong>สมาชิก:</strong> ' + safeRubricEscape_(memberText || '-') + '</div>' +
               ((group.scores && group.scores.score4 !== '' && group.scores.score4 !== undefined && group.scores.score4 !== null)
-                ? '<div class="mt-1"><span class="badge bg-light text-success fw-bold">✅ คะแนนในระบบปัจจุบัน: ' + safeRubricEscape_(group.scores.score4) + ' / 20 คะแนน</span></div>'
+                ? '<div class="mt-1 d-flex flex-wrap gap-1 align-items-center"><span class="badge bg-light text-success fw-bold">✅ คะแนนในระบบปัจจุบัน: ' + safeRubricEscape_(group.scores.score4) + ' / 20 คะแนน</span>' +
+                  (saved && saved.savedOnServer && saved.updatedAt ? '<span class="badge bg-info text-dark">📌 หลักฐานล่าสุด: ' + safeRubricEscape_(saved.updatedAt) + '</span>' : '') + '</div>'
                 : '<div class="mt-1"><span class="badge bg-warning text-dark">⏳ ยังไม่ได้บันทึกคะแนนสอบเค้าโครงลงระบบ</span></div>') +
             '</div>' +
             '<button type="button" class="btn btn-light btn-sm fw-bold px-3" onclick="closeProposalRubricModal()">✕ ปิด</button>' +
@@ -869,6 +895,7 @@
         .withSuccessHandler(function(res) {
           if (res && res.success) {
             delete window.__teacherPendingScore4[targetGroupId];
+            delete window.__teacherPendingRubrics[targetGroupId + '_4'];
             if (scoreInput) {
               scoreInput.removeAttribute('data-ai-unsaved');
               scoreInput.classList.remove('rubric-score-filled-flash');
@@ -908,12 +935,19 @@
             errBox.classList.remove('hidden');
           }
         })
-        .saveTeacherManualScores(targetGroupId, groupName, totalScore, s5Val, s6Val);
+        .saveTeacherManualScores(targetGroupId, groupName, totalScore, s5Val, s6Val, {
+          4: { selections: Object.assign({}, activeRubricSelections), total: totalScore, source: fromContext === 'booking' ? 'teacher-booking' : 'teacher' }
+        });
       return;
     }
 
-    // โหมดเติมลงช่องครั้งที่ 4 อย่างเดียว (ยังไม่บันทึกลงชีท)
+    // โหมดเติมลงช่องครั้งที่ 4 อย่างเดียว (เก็บหลักฐานชั่วคราวรอครูคลิกปุ่มบันทึก)
     window.__teacherPendingScore4[targetGroupId] = totalScore;
+    window.__teacherPendingRubrics[targetGroupId + '_4'] = {
+      selections: Object.assign({}, activeRubricSelections),
+      total: totalScore,
+      source: 'teacher'
+    };
     if (typeof window.tceSyncScoresFromTeacherDashboard === 'function') {
       window.tceSyncScoresFromTeacherDashboard();
     }
@@ -1083,8 +1117,18 @@
 
   function loadSavedExtraRubric_(assessmentNum, groupId) {
     var meta = getExtraRubricMeta_(assessmentNum);
+    var gid = String(groupId || '').trim();
+    // 1) ร่างที่เพิ่งเติมลงช่อง (รอบันทึก)
+    var pending = window.__teacherPendingRubrics && window.__teacherPendingRubrics[gid + '_' + meta.num];
+    if (pending && pending.selections) {
+      return Object.assign({}, pending, { savedOnServer: false, isPendingDraft: true });
+    }
+    // 2) หลักฐานถาวรจาก Google Sheets
+    var serverRec = getServerRubricRecord_(meta.num, gid);
+    if (serverRec) return serverRec;
+    // 3) สำรองจาก localStorage
     try {
-      var raw = localStorage.getItem(meta.storagePrefix + String(groupId || '').trim());
+      var raw = localStorage.getItem(meta.storagePrefix + gid);
       if (!raw) return null;
       var parsed = JSON.parse(raw);
       return (parsed && typeof parsed === 'object') ? parsed : null;
@@ -1112,12 +1156,17 @@
     var parts = [];
     for (var i = 0; i < meta.items.length; i++) {
       var id = meta.items[i].id;
-      if (saved.selections[id] === undefined) return '';
-      parts.push('ข้อ' + id + '(' + saved.selections[id] + ')');
+      var val = (saved.selections[id] !== undefined) ? saved.selections[id] : saved.selections[String(id)];
+      if (val === undefined) return '';
+      parts.push('ข้อ' + id + '(' + val + ')');
     }
     var total = Number(saved.total) || 0;
+    var savedTag = saved.savedOnServer
+      ? '<div class="text-success mt-1" style="font-size:0.76rem;">📌 บันทึกหลักฐานในระบบแล้ว' + (saved.updatedAt && typeof saved.updatedAt === 'string' ? (' | 🕒 ' + safeRubricEscape_(saved.updatedAt)) : '') + '</div>'
+      : (saved.isPendingDraft ? '<div class="text-warning-emphasis mt-1" style="font-size:0.76rem;">⏳ รอกดปุ่มบันทึกคะแนนลงระบบ</div>' : '');
     return '<div class="mt-2 p-2 rounded bg-light border small">' +
-      '<div class="fw-semibold text-dark">📊 ผลประเมินล่าสุด: ' + parts.join(' + ') + ' = <span class="text-primary fw-bold">' + total + '/' + meta.maxTotal + ' คะแนน</span></div>' +
+      '<div class="fw-semibold text-dark">📊 ผลประเมินรายข้อ: ' + parts.join(' + ') + ' = <span class="text-primary fw-bold">' + total + '/' + meta.maxTotal + ' คะแนน</span></div>' +
+      savedTag +
     '</div>';
   }
 
@@ -1157,7 +1206,7 @@
     var saved = loadSavedExtraRubric_(meta.num, groupId);
     if (saved && saved.selections) {
       meta.items.forEach(function(item) {
-        var val = saved.selections[item.id];
+        var val = (saved.selections[item.id] !== undefined) ? saved.selections[item.id] : saved.selections[String(item.id)];
         if (val !== undefined && val !== null && Number(val) >= 0 && Number(val) <= item.maxScore) {
           activeExtraRubricSelections[item.id] = Number(val);
         }
@@ -1220,7 +1269,8 @@
               '<div class="mt-1 small"><strong>กลุ่ม:</strong> ' + safeRubricEscape_(group.groupName) + ' (' + safeRubricEscape_(group.groupId) + ') | <strong>โครงงาน:</strong> ' + safeRubricEscape_(group.projectTitle || '(ยังไม่ระบุ)') + '</div>' +
               '<div class="small text-warning mt-1"><strong>สมาชิก:</strong> ' + safeRubricEscape_(memberText || '-') + '</div>' +
               (hasSavedScore
-                ? '<div class="mt-1"><span class="badge bg-light text-success fw-bold">✅ คะแนนในระบบปัจจุบัน: ' + safeRubricEscape_(currentSavedScore) + ' / ' + meta.maxTotal + ' คะแนน</span></div>'
+                ? '<div class="mt-1 d-flex flex-wrap gap-1 align-items-center"><span class="badge bg-light text-success fw-bold">✅ คะแนนในระบบปัจจุบัน: ' + safeRubricEscape_(currentSavedScore) + ' / ' + meta.maxTotal + ' คะแนน</span>' +
+                  (saved && saved.savedOnServer && saved.updatedAt ? '<span class="badge bg-info text-dark">📌 หลักฐานล่าสุด: ' + safeRubricEscape_(saved.updatedAt) + '</span>' : '') + '</div>'
                 : '<div class="mt-1"><span class="badge bg-warning text-dark">⏳ ยังไม่ได้บันทึกคะแนน' + meta.shortLabel + 'ลงระบบ</span></div>') +
             '</div>' +
             '<button type="button" class="btn btn-light btn-sm fw-bold px-3" onclick="closeExtraRubricModal()">✕ ปิด</button>' +
@@ -1431,6 +1481,7 @@
       google.script.run
         .withSuccessHandler(function(res) {
           if (res && res.success) {
+            delete window.__teacherPendingRubrics[targetGroupId + '_' + meta.num];
             if (scoreInput) {
               scoreInput.removeAttribute('data-ai-unsaved');
               scoreInput.classList.remove('rubric-score-filled-flash');
@@ -1468,10 +1519,19 @@
             errBox.classList.remove('hidden');
           }
         })
-        .saveTeacherManualScores(targetGroupId, groupName, s4Val, s5Val, s6Val);
+        .saveTeacherManualScores(targetGroupId, groupName, s4Val, s5Val, s6Val, (function() {
+          var p = {};
+          p[meta.num] = { selections: Object.assign({}, activeExtraRubricSelections), total: totalScore, source: 'teacher' };
+          return p;
+        })());
       return;
     }
 
+    window.__teacherPendingRubrics[targetGroupId + '_' + meta.num] = {
+      selections: Object.assign({}, activeExtraRubricSelections),
+      total: totalScore,
+      source: 'teacher'
+    };
     closeExtraRubricModal();
     showTeacherAlert(
       '✅ เติมคะแนน' + meta.shortLabel + ' ของกลุ่ม "' + groupName + '" = ' + totalScore + ' / ' + meta.maxTotal + ' คะแนน เรียบร้อยแล้ว! (กรุณากดปุ่ม "💾 บันทึกคะแนนครั้งที่ 4, 5 และ 6" เพื่อบันทึกลงระบบ)',
@@ -1977,7 +2037,11 @@
           idx++;
           nextOne();
         })
-        .saveTeacherManualScores(gid, gName, s4, s5, s6);
+        .saveTeacherManualScores(gid, gName, s4, s5, s6, (function() {
+          var p = {};
+          p[meta.num] = { selections: Object.assign({}, selectionsCopy), total: totalScore, source: 'teacher-bulk' };
+          return p;
+        })());
     }
 
     nextOne();
@@ -2078,9 +2142,9 @@
       });
 
     if (assessmentNumCopy === 6) {
-      runner.saveTeacherBulkScore6(selectedIds, totalScore);
+      runner.saveTeacherBulkScore6(selectedIds, totalScore, selectionsCopy);
     } else {
-      runner.saveTeacherBulkScore5(selectedIds, totalScore);
+      runner.saveTeacherBulkScore5(selectedIds, totalScore, selectionsCopy);
     }
   }
 
@@ -2965,9 +3029,23 @@
     var s5 = el5 ? el5.value : '';
     var s6 = el6 ? el6.value : '';
 
+    // รวบรวมหลักฐานเกณฑ์ประเมินที่ครูเติมไว้ในช่อง 4, 5, 6 (หากคะแนนตรงกับที่กรอก) เพื่อส่งเก็บลง Google Sheets ด้วย
+    var rubricPayload = {};
+    var scoreVals = { 4: s4, 5: s5, 6: s6 };
+    [4, 5, 6].forEach(function(num) {
+      var val = scoreVals[num];
+      if (val === '' || val === null || val === undefined) return;
+      var pending = window.__teacherPendingRubrics && window.__teacherPendingRubrics[groupId + '_' + num];
+      if (pending && pending.selections && Number(pending.total) === Number(val)) {
+        rubricPayload[num] = pending;
+      }
+    });
+    var payloadArg = Object.keys(rubricPayload).length > 0 ? rubricPayload : null;
+
     google.script.run.withSuccessHandler(function(res) {
       if (res.success) {
         delete window.__teacherPendingScore4[groupId];
+        [4, 5, 6].forEach(function(num) { delete window.__teacherPendingRubrics[groupId + '_' + num]; });
         [el4, el5, el6].forEach(function(el) {
           if (el) {
             el.removeAttribute('data-ai-unsaved');
@@ -2979,7 +3057,7 @@
       } else {
         showTeacherAlert(res.message, 'danger');
       }
-    }).saveTeacherManualScores(groupId, groupName, s4, s5, s6);
+    }).saveTeacherManualScores(groupId, groupName, s4, s5, s6, payloadArg);
   }
 
   // ==========================================================
