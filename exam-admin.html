@@ -1312,10 +1312,25 @@
     function eaGetGroupScore4Status_(groupId) {
       var gid = String(groupId || '').trim();
       var grp = eaState.fullGroupsMap[gid] || null;
+      var rubric4 = (grp && grp.scores && grp.scores.rubricDetails)
+        ? (grp.scores.rubricDetails['4'] || grp.scores.rubricDetails[4] || null)
+        : null;
       if (grp && grp.scores && grp.scores.score4 !== '' && grp.scores.score4 !== undefined && grp.scores.score4 !== null) {
-        return { isGraded: true, score4: Number(grp.scores.score4) };
+        return { isGraded: true, score4: Number(grp.scores.score4), rubric4: rubric4 };
       }
-      return { isGraded: false, score4: null };
+      return { isGraded: false, score4: null, rubric4: rubric4 };
+    }
+
+    function eaFormatRubricCompactLine_(rubricObj) {
+      if (!rubricObj || !rubricObj.selections) return '';
+      var parts = [];
+      for (var i = 1; i <= 5; i++) {
+        var v = (rubricObj.selections[i] !== undefined) ? rubricObj.selections[i] : rubricObj.selections[String(i)];
+        if (v === undefined) return '';
+        parts.push('ข้อ' + i + '(' + v + ')');
+      }
+      var titleAttr = rubricObj.updatedAt ? (' title="บันทึกหลักฐานเมื่อ: ' + eaEscape_(rubricObj.updatedAt) + '"') : '';
+      return '<div class="text-muted mb-1" style="font-size:0.7rem; line-height:1.25;"' + titleAttr + '>' + parts.join(' ') + '</div>';
     }
 
     function eaRenderKpiCards_() {
@@ -1721,8 +1736,10 @@
         var scoreCellHtml = '';
         if (scoreInfo.isGraded) {
           var passIcon = (scoreInfo.score4 >= EA_PASS_SCORE) ? '✅' : '⚠️';
+          var breakdownHtml = eaFormatRubricCompactLine_(scoreInfo.rubric4);
           scoreCellHtml =
             '<div class="mb-1"><span class="badge bg-success px-2 py-1">' + passIcon + ' ให้คะแนนแล้ว (' + scoreInfo.score4 + '/20)</span></div>' +
+            breakdownHtml +
             '<button type="button" class="btn btn-outline-success btn-sm py-1 px-2 fw-bold w-100" style="font-size:0.78rem;" onclick="eaOpenRubricModal(\'' + eaEscape_(b.groupId) + '\')">✏️ ดู/แก้ไขคะแนน</button>';
         } else {
           scoreCellHtml =
@@ -2109,8 +2126,18 @@
     }
 
     function eaLoadSavedRubric_(groupId) {
+      var gid = String(groupId || '').trim();
+      // 1) อ่านหลักฐานถาวรจาก Google Sheets (GroupScores คอลัมน์ L) เป็นอันดับแรก
+      var grp = eaState.fullGroupsMap[gid] || null;
+      if (grp && grp.scores && grp.scores.rubricDetails) {
+        var rec = grp.scores.rubricDetails['4'] || grp.scores.rubricDetails[4];
+        if (rec && rec.selections && typeof rec.selections === 'object') {
+          return Object.assign({}, rec, { savedOnServer: true });
+        }
+      }
+      // 2) สำรองจาก localStorage ในเครื่อง
       try {
-        var raw = localStorage.getItem(eaRubricStorageKey_(groupId));
+        var raw = localStorage.getItem(eaRubricStorageKey_(gid));
         return raw ? JSON.parse(raw) : null;
       } catch (e) { return null; }
     }
@@ -2146,8 +2173,9 @@
       var saved = eaLoadSavedRubric_(gid);
       if (saved && saved.selections) {
         for (var k = 1; k <= 5; k++) {
-          if (saved.selections[k] >= 1 && saved.selections[k] <= 4) {
-            eaRubricSelections[k] = Number(saved.selections[k]);
+          var sv = (saved.selections[k] !== undefined) ? saved.selections[k] : saved.selections[String(k)];
+          if (sv !== undefined && Number(sv) >= 1 && Number(sv) <= 4) {
+            eaRubricSelections[k] = Number(sv);
           }
         }
       }
@@ -2204,7 +2232,8 @@
                 '<div class="mt-1 small"><strong>กลุ่ม:</strong> ' + eaEscape_(group.groupName) + ' (' + eaEscape_(group.groupId) + ') | <strong>โครงงาน:</strong> ' + eaEscape_(group.projectTitle || '(ยังไม่ระบุ)') + '</div>' +
                 (memberText ? '<div class="small text-warning mt-1"><strong>สมาชิก:</strong> ' + eaEscape_(memberText) + '</div>' : '') +
                 (hasSc4
-                  ? '<div class="mt-1"><span class="badge bg-light text-success fw-bold">✅ คะแนนในระบบปัจจุบัน: ' + eaEscape_(group.scores.score4) + ' / 20 คะแนน</span></div>'
+                  ? '<div class="mt-1 d-flex flex-wrap gap-1 align-items-center"><span class="badge bg-light text-success fw-bold">✅ คะแนนในระบบปัจจุบัน: ' + eaEscape_(group.scores.score4) + ' / 20 คะแนน</span>' +
+                    (saved && saved.savedOnServer && saved.updatedAt ? '<span class="badge bg-info text-dark">📌 หลักฐานล่าสุด: ' + eaEscape_(saved.updatedAt) + '</span>' : '') + '</div>'
                   : '<div class="mt-1"><span class="badge bg-warning text-dark">⏳ ยังไม่ได้บันทึกคะแนนสอบเค้าโครงลงระบบ</span></div>') +
               '</div>' +
               '<button type="button" class="btn btn-light btn-sm fw-bold px-3" onclick="eaCloseRubricModal()">✕ ปิด</button>' +
@@ -2375,7 +2404,8 @@
       var s5Val = (fullGrp && fullGrp.scores && fullGrp.scores.score5 !== '' && fullGrp.scores.score5 !== undefined) ? fullGrp.scores.score5 : '';
       var s6Val = (fullGrp && fullGrp.scores && fullGrp.scores.score6 !== '' && fullGrp.scores.score6 !== undefined) ? fullGrp.scores.score6 : '';
 
-      eaSaveRubricLocal_(targetGroupId, Object.assign({}, eaRubricSelections), totalScore);
+      var rubricSelectionsCopy = Object.assign({}, eaRubricSelections);
+      eaSaveRubricLocal_(targetGroupId, rubricSelectionsCopy, totalScore);
 
       var btn = document.getElementById('eaBtnSaveRubric');
       if (btn) {
@@ -2394,11 +2424,19 @@
               }
               eaState.fullGroupsMap[targetGroupId].scores = eaState.fullGroupsMap[targetGroupId].scores || {};
               eaState.fullGroupsMap[targetGroupId].scores.score4 = totalScore;
+              eaState.fullGroupsMap[targetGroupId].scores.rubricDetails = eaState.fullGroupsMap[targetGroupId].scores.rubricDetails || {};
+              eaState.fullGroupsMap[targetGroupId].scores.rubricDetails['4'] = {
+                selections: Object.assign({}, rubricSelectionsCopy),
+                total: totalScore,
+                maxScore: 20,
+                updatedAt: eaOffsetDateYMD_(0) + ' ' + eaFormatTimeNow_(),
+                source: 'exam-admin'
+              };
             }
             eaCloseRubricModal();
             eaRenderKpiCards_();
             eaRenderBookingsTable();
-            eaShowAlert_('✅ บันทึกคะแนนสอบเค้าโครง (ครั้งที่ 4) ของกลุ่ม "' + groupName + '" = ' + totalScore + ' / 20 คะแนน ลงระบบเรียบร้อยแล้ว!', 'success');
+            eaShowAlert_('✅ บันทึกคะแนนสอบเค้าโครงและหลักฐานการประเมินรายข้อของกลุ่ม "' + groupName + '" = ' + totalScore + ' / 20 คะแนน เรียบร้อยแล้ว!', 'success');
           } else {
             if (btn) {
               btn.disabled = false;
@@ -2422,7 +2460,9 @@
             errEl.classList.remove('hidden');
           }
         })
-        .saveTeacherManualScores(targetGroupId, groupName, totalScore, s5Val, s6Val);
+        .saveTeacherManualScores(targetGroupId, groupName, totalScore, s5Val, s6Val, {
+          4: { selections: rubricSelectionsCopy, total: totalScore, source: 'exam-admin' }
+        });
     }
 
     // =====================================================================
